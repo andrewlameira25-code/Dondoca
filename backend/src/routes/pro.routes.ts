@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth';
+import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
 import { slugify } from '../utils/slug';
 
@@ -150,6 +151,27 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
 
     await profissional.save();
     res.json({ profissional });
+  } catch (err) {
+    next(err);
+  }
+});
+
+proRouter.get('/mensagens', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const mensagens = await MensagemLogModel.find({ profissionalId: req.tenantId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const custoTotalEstimado = mensagens.reduce((acc, m) => acc + (m.custoEstimado || 0), 0);
+
+    res.json({
+      mensagens,
+      resumo: {
+        total: mensagens.length,
+        custoTotalEstimado: Number(custoTotalEstimado.toFixed(2))
+      }
+    });
   } catch (err) {
     next(err);
   }

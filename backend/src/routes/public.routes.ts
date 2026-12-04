@@ -6,7 +6,6 @@ import { AgendamentoModel } from '../models/Agendamento';
 import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ProfissionalModel } from '../models/Profissional';
-import { createWhatsAppProvider } from '../providers/whatsapp/IWhatsAppProvider';
 import {
   calculateAvailableSlots,
   formatBelemDateTimePtBR,
@@ -14,10 +13,10 @@ import {
   getBelemDayOfWeek,
   parseBelemDateTime
 } from '../services/slots.service';
+import { sendAndLogWhatsApp } from '../services/whatsapp.service';
 import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
 export const publicRouter = Router();
-const whatsappProvider = createWhatsAppProvider();
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^\d{2}:\d{2}$/;
@@ -330,10 +329,13 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     const confirmUrl = `${frontendBase}/agendamento/${tokenConfirmacao}`;
     const dataFormatada = formatBelemDateTimePtBR(dataHora);
 
-    await whatsappProvider.sendMessage({
-      profissionalId: profissional.id,
+    await sendAndLogWhatsApp({
+      profissionalId: profissional._id,
+      agendamentoId: agendamento._id,
       to: whatsapp,
+      tipo: 'confirmacao',
       templateName: 'confirmacao_agendamento',
+      templateParams: [nome, profissional.nomeFantasia, servico.nome, dataFormatada, confirmUrl],
       text: `Oi ${nome}! Aqui é da agenda da ${profissional.nomeFantasia}. Recebemos seu pedido de ${servico.nome} para ${dataFormatada}. Confirme em até ${horasParaConfirmar}h aqui: ${confirmUrl}`
     });
 

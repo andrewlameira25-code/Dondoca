@@ -32,10 +32,10 @@
 - [x] Testes automatizados (Vitest): cálculo de slots, almoço, duração e anti-conflito + Commit & Push
 
 ### Entrega 3 — WhatsApp (`IWhatsAppProvider`) e Workers (`America/Belem`)
-- [ ] Model `MensagemLog`
-- [ ] Provedores `mock`, `hybrid` (base G4) e estrutura `meta_cloud`
-- [ ] Cron de expiração de pendentes (2h / 1h para reincidente de faltas)
-- [ ] Cron de lembretes 2h antes (e 24h opcional) + régua de Trial 14 dias
+- [x] Model `MensagemLog` + auditoria e custo estimado por inquilino (`GET /api/pro/mensagens`)
+- [x] Provedores `mock`, `hybrid` (base G4) e `meta_cloud` selecionáveis por `WHATSAPP_PROVIDER`
+- [x] Cron de expiração de pendentes (2h / 1h para reincidente de faltas) com aviso à manicure
+- [x] Cron de lembretes 2h antes (e 24h opcional) + régua de Trial 14 dias + script raiz `npm run dev` + Commit & Push
 
 ### Entrega 4 — Painel "Hoje", Carteira de Clientes e Caixa do Dia
 - [ ] Tela "Hoje" mobile-first (confirmar, concluir + pagamento, marcar falta)

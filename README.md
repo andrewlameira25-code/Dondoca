@@ -22,7 +22,16 @@ Dondoca/
 
 ## Como Rodar Localmente
 
-### Backend
+### Modo Rápido (Backend + Frontend juntos)
+Na raiz do projeto:
+```bash
+npm run dev
+```
+- **App (Frontend):** http://localhost:5173
+- **API (Health):** http://localhost:4000/api/health
+
+### Separado (opcional)
+#### Backend
 ```bash
 cd backend
 cp .env.example .env
@@ -30,7 +39,7 @@ npm install
 npm run dev
 ```
 
-### Frontend
+#### Frontend
 ```bash
 cd frontend
 cp .env.example .env

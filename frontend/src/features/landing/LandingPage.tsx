@@ -40,7 +40,7 @@ export function LandingPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#B81D4E] text-sm font-bold text-white">
               D
             </span>
-            <span className="dondoca-titulo text-xl font-bold text-[#1F1918]">Dondoca</span>
+            <span className="dondoca-titulo text-xl font-bold text-[#1F1918]">Dondocca</span>
           </Link>
 
           <nav aria-label="Acesso rápido" className="flex items-center gap-2 sm:gap-3">
@@ -229,7 +229,7 @@ export function LandingPage() {
               </h2>
               <p className="text-sm text-[#D6CBC4] sm:text-base">
                 Outros apps cobram R$ 80 a R$ 150 por mês ou mordem comissão em cada unha que você
-                faz. O Dondoca foi desenhado para caber no bolso de quem trabalha por conta própria.
+                faz. O Dondocca foi desenhado para caber no bolso de quem trabalha por conta própria.
               </p>
             </div>
 
@@ -274,7 +274,7 @@ export function LandingPage() {
 
       <footer className="mx-auto mt-16 max-w-5xl border-t border-[#EAE2DA] px-4 pt-6 text-center text-xs text-[#635652] sm:px-6">
         <p>
-          <strong className="text-[#1F1918]">Dondoca</strong> — Agenda da Manicure. Seus dados e sua
+          <strong className="text-[#1F1918]">Dondocca</strong> — Agenda da Manicure. Seus dados e sua
           carteira são 100% seus (LGPD).
         </p>
       </footer>

@@ -115,7 +115,7 @@ export function BookingTokenPage() {
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadge}`}>
               {statusLabel}
             </span>
-            <span className="text-xs text-slate-400">Dondoca</span>
+            <span className="text-xs text-slate-400">Dondocca</span>
           </div>
 
           <div>

@@ -173,7 +173,7 @@ export function ShareKitPage() {
         // Rodapé Dondoca
         ctx.fillStyle = '#94a3b8';
         ctx.font = '600 28px sans-serif';
-        ctx.fillText('Aponte a câmera ou clique no link • Dondoca', centerX, 1615);
+        ctx.fillText('Aponte a câmera ou clique no link • Dondocca', centerX, 1615);
 
         setCardDataUrl(canvas.toDataURL('image/png'));
       })

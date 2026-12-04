@@ -91,7 +91,7 @@ export function SimuladorPerdaFaltas() {
               {formatarReais(prejuizoMensal)}
             </p>
             <p className="mt-2 text-xs text-[#D6CBC4]">
-              O Dondoca custa <strong className="text-white">R$ 10/mês fixo</strong> — menos de 1
+              O Dondocca custa <strong className="text-white">R$ 10/mês fixo</strong> — menos de 1
               esmalte, para proteger até{' '}
               <strong className="text-white">{retornoSobreAssinatura}x</strong> esse valor na sua
               agenda.

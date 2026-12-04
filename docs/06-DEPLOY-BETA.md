@@ -24,7 +24,7 @@
    - `APP_TIMEZONE` = `America/Belem`
    - `MONGODB_URI` = sua string `mongodb+srv://...` do Atlas
    - `JWT_SECRET` = chave aleatória forte (32+ chars)
-   - `CORS_ORIGIN` = URL da Vercel (ex.: `https://dondoca.vercel.app`) — *pode colocar `*` no 1º minuto e trocar pela URL exata logo após o passo 3*
+   - `CORS_ORIGIN` = URL da Vercel (ex.: `https://dondocca.vercel.app`) — *pode colocar `*` no 1º minuto e trocar pela URL exata logo após o passo 3*
    - `WHATSAPP_PROVIDER` = `mock` (para testes iniciais) ou `hybrid` (quando ligar seu worker G4)
 3. Após concluir o deploy, abra `https://<seu-servico>.onrender.com/api/health` e confirme `"database": "connected"`.
 
@@ -39,7 +39,7 @@
 3. Em **Environment Variables**, adicione:
    - `VITE_API_URL` = `https://<seu-servico>.onrender.com/api`
 4. Clique em **Deploy**.
-5. Volte no Render e atualize `CORS_ORIGIN` com a URL exata da Vercel (ex.: `https://dondoca.vercel.app`).
+5. Volte no Render e atualize `CORS_ORIGIN` com a URL exata da Vercel (ex.: `https://dondocca.vercel.app`).
 
 ---
 

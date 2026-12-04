@@ -4,7 +4,7 @@
 
 ## 1. Posicionamento
 
-- **Nome de código / Repo:** `Dondoca` (nome de trabalho: **Agenda da Manicure**)
+- **Marca oficial:** `Dondocca` (Agenda da Manicure) | Repo: `Dondoca`
 - **Proposta de valor:** Ferramenta individual com cara de profissional para manicures autônomas de bairro por **R$ 10/mês**, sem comissão sobre serviços.
 - **O que NÃO é:** Marketplace de guerra de preços, app que a cliente final precisa baixar ou ERP complexo de salão.
 - **O que É:** Página própria com link e QR (`/m/:slug`), agenda anti-conflito, lembrete automático no WhatsApp e carteira de clientes isolada (LGPD).

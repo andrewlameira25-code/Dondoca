@@ -13,7 +13,7 @@ async function bootstrap() {
 
   app.listen(env.PORT, () => {
     console.log(
-      `[Dondoca API] http://localhost:${env.PORT}/api/health (${env.NODE_ENV}) | Fuso: ${env.APP_TIMEZONE}`
+      `[Dondocca API] http://localhost:${env.PORT}/api/health (${env.NODE_ENV}) | Fuso: ${env.APP_TIMEZONE}`
     );
   });
 }

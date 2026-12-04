@@ -481,7 +481,7 @@ export function PublicProfilePage() {
         {cfg.ordemBlocos.map((bloco) => renderBlock(bloco))}
 
         <footer className="pt-2 text-center text-[11px] text-slate-400">
-          Agenda inteligente por <strong>Dondoca</strong>
+          Agenda inteligente por <strong>Dondocca</strong>
         </footer>
       </div>
 

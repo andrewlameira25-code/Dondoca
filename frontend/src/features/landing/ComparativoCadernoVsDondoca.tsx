@@ -47,7 +47,7 @@ export function ComparativoCadernoVsDondoca() {
         <div className="dondoca-card-editorial border-[#E8C5D1] p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold uppercase tracking-wide text-[#B81D4E]">
-              Sua página própria no Dondoca
+              Sua página própria no Dondocca
             </p>
             <span className="rounded-full bg-[#EBF7F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#177245]">
               Zero comissão por serviço

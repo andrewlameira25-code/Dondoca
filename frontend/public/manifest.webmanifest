@@ -1,6 +1,6 @@
 {
-  "name": "Dondoca — Agenda da Manicure",
-  "short_name": "Dondoca",
+  "name": "Dondocca — Agenda da Manicure",
+  "short_name": "Dondocca",
   "description": "Página própria, agenda anti-conflito e lembrete automático no WhatsApp para manicures.",
   "start_url": "/",
   "display": "standalone",

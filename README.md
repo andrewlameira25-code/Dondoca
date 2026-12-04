@@ -1,10 +1,10 @@
-# Dondoca — Agenda da Manicure (SaaS Multi-Inquilino)
+# Dondocca — Agenda da Manicure (SaaS Multi-Inquilino)
 
 > "Cada manicure do bairro com sua própria página, sua própria agenda e seu WhatsApp lembrando a cliente sozinha. Por R$ 10 por mês."
 
 ## Visão Geral
 
-**Dondoca (Agenda da Manicure)** é um SaaS multi-inquilino *mobile-first* (PWA) focado em manicures autônomas de bairro. O sistema oferece página pública própria (`/m/:slug`), agendamento sem login para clientes finais, automação de confirmação/lembretes via WhatsApp e carteira de clientes isolada por profissional.
+**Dondocca (Agenda da Manicure)** é um SaaS multi-inquilino *mobile-first* (PWA) focado em manicures autônomas de bairro. O sistema oferece página pública própria (`/m/:slug`), agendamento sem login para clientes finais, automação de confirmação/lembretes via WhatsApp e carteira de clientes isolada por profissional.
 
 ## Estrutura do Repositório
 

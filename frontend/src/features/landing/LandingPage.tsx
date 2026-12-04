@@ -47,6 +47,12 @@ export function LandingPage() {
 
           <nav aria-label="Acesso rápido" className="flex items-center gap-2 sm:gap-3">
             <Link
+              to="/cliente"
+              className="hidden text-xs font-semibold text-[#635652] hover:text-[#B81D4E] sm:inline-block"
+            >
+              Meus horários
+            </Link>
+            <Link
               to="/entrar"
               className="dondoca-cta-secundario px-3.5 py-2 text-xs font-semibold sm:text-sm"
             >

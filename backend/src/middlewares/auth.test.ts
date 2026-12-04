@@ -2,7 +2,12 @@ import { Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env';
-import { AuthenticatedRequest, requireAuth } from './auth';
+import {
+  AuthenticatedRequest,
+  ClientAuthenticatedRequest,
+  requireAuth,
+  requireClientAuth
+} from './auth';
 
 function createMockRes() {
   const res: Partial<Response> = {};
@@ -51,5 +56,27 @@ describe('middlewares/auth (Isolamento Multi-Inquilino RNF06)', () => {
     expect(reqA.tenantId).toBe('tenant-A');
     expect(reqB.tenantId).toBe('tenant-B');
     expect(reqA.tenantId).not.toBe(reqB.tenantId);
+  });
+
+  it('impede que token de cliente acesse rotas de profissional e vice-versa', () => {
+    const clientToken = jwt.sign(
+      { contaClienteId: 'cli-1', whatsapp: '5591999998888', role: 'client' },
+      env.JWT_SECRET
+    );
+    const proToken = jwt.sign({ profissionalId: 'pro-1', role: 'pro' }, env.JWT_SECRET);
+
+    const reqPro = { headers: { authorization: `Bearer ${clientToken}` } } as AuthenticatedRequest;
+    const resPro = createMockRes();
+    const nextPro = vi.fn();
+    requireAuth(reqPro, resPro, nextPro);
+    expect(resPro.status).toHaveBeenCalledWith(401);
+    expect(nextPro).not.toHaveBeenCalled();
+
+    const reqCli = { headers: { authorization: `Bearer ${proToken}` } } as ClientAuthenticatedRequest;
+    const resCli = createMockRes();
+    const nextCli = vi.fn();
+    requireClientAuth(reqCli, resCli, nextCli);
+    expect(resCli.status).toHaveBeenCalledWith(401);
+    expect(nextCli).not.toHaveBeenCalled();
   });
 });

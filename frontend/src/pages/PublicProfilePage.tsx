@@ -12,9 +12,10 @@ import {
   X
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CATEGORIAS_CATALOGO } from '../data/categorias';
 import '../features/landing/landing.css';
+import { getCachedClientProfile } from '../lib/clientApi';
 import {
   ApiError,
   AvailableSlot,
@@ -118,9 +119,12 @@ export function PublicProfilePage() {
   const [selectedDate, setSelectedDate] = useState<string>(days[0].ymd);
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
+  const cachedClient = useMemo(() => getCachedClientProfile(), []);
   const [selectedHora, setSelectedHora] = useState<string>('');
-  const [nome, setNome] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
+  const [nome, setNome] = useState(() => cachedClient?.nome || '');
+  const [whatsapp, setWhatsapp] = useState(() =>
+    cachedClient?.whatsapp ? formatPhoneBR(cachedClient.whatsapp.replace(/^55/, '')) : ''
+  );
   const [modalidadeEscolhida, setModalidadeEscolhida] = useState<'espaco_proprio' | 'domicilio'>(
     'espaco_proprio'
   );
@@ -633,8 +637,15 @@ export function PublicProfilePage() {
       <div className={`mx-auto max-w-lg space-y-4 px-4 ${isMinimal ? 'mt-5' : '-mt-6 relative'}`}>
         {cfg.ordemBlocos.map((bloco) => renderBlock(bloco))}
 
-        <footer className="pt-3 text-center text-[11px] text-[#8E817C]">
-          Agenda inteligente por <strong className="text-[#1F1918]">Dondocca</strong>
+        <footer className="space-y-1.5 pt-3 text-center text-[11px] text-[#8E817C]">
+          <p>
+            Agenda inteligente por <strong className="text-[#1F1918]">Dondocca</strong>
+          </p>
+          <p>
+            <Link to="/cliente" className="font-semibold text-[#B81D4E] hover:underline">
+              Já agendou aqui? Ver meus horários
+            </Link>
+          </p>
         </footer>
       </div>
 

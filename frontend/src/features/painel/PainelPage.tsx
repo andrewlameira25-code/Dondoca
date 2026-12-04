@@ -6,6 +6,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Headphones,
   LogOut,
   MessageCircle,
   Plus,
@@ -39,6 +40,7 @@ import {
   updateProBookingStatus
 } from '../../lib/api';
 import { Profissional } from '../../types/profile';
+import { getSupportWhatsappUrl } from '../../lib/support';
 import '../landing/landing.css';
 import { BloqueiosView } from './BloqueiosView';
 import { CaixaDoDiaCard } from './CaixaDoDiaCard';
@@ -295,6 +297,17 @@ export function PainelPage() {
           </nav>
 
           <div className="flex items-center gap-1.5">
+            <a
+              href={getSupportWhatsappUrl('duvida_pro', pro.whatsapp)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Falar com o Suporte no WhatsApp"
+              title="Suporte Dondocca"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] px-2.5 py-2 text-xs font-semibold text-[#177245] hover:bg-[#D7F0E1]"
+            >
+              <Headphones className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Suporte</span>
+            </a>
             <Link
               to="/onboarding"
               aria-label="Configurar serviços e horários"

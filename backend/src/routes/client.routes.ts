@@ -1,0 +1,264 @@
+import bcrypt from 'bcryptjs';
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { env } from '../config/env';
+import { ClientAuthenticatedRequest, requireClientAuth } from '../middlewares/auth';
+import { AgendamentoModel } from '../models/Agendamento';
+import { ClienteModel } from '../models/Cliente';
+import { ContaClienteModel } from '../models/ContaCliente';
+import { normalizeWhatsappBR } from '../utils/slug';
+
+export const clientRouter = Router();
+
+const clientAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'TOO_MANY_ATTEMPTS',
+    message: 'Muitas tentativas. Aguarde 15 minutos ou chame o Suporte para redefinir sua senha.'
+  }
+});
+
+const pinRegex = /^\d{4}$/;
+
+const registerClientSchema = z.object({
+  nome: z.string().trim().min(2, 'Informe seu nome').max(100),
+  whatsapp: z.string().trim().min(10, 'Informe seu telefone com DDD'),
+  pin: z.string().regex(pinRegex, 'A senha deve ter exatamente 4 números.')
+});
+
+const loginClientSchema = z.object({
+  whatsapp: z.string().trim().min(10, 'Informe seu telefone com DDD'),
+  pin: z.string().regex(pinRegex, 'Digite sua senha numérica de 4 dígitos.')
+});
+
+function signClientToken(contaClienteId: string, whatsapp: string): string {
+  return jwt.sign({ contaClienteId, whatsapp, role: 'client' }, env.JWT_SECRET, {
+    expiresIn: '30d'
+  });
+}
+
+clientRouter.post('/auth/register', clientAuthLimiter, async (req, res, next) => {
+  try {
+    const parsed = registerClientSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message || 'Verifique os dados informados.'
+      });
+      return;
+    }
+
+    const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
+    if (whatsapp.length < 12) {
+      res.status(400).json({
+        error: 'INVALID_WHATSAPP',
+        message: 'Informe um telefone válido com DDD (ex: 91 99999-9999).'
+      });
+      return;
+    }
+
+    const exists = await ContaClienteModel.exists({ whatsapp });
+    if (exists) {
+      res.status(409).json({
+        error: 'CLIENT_ALREADY_EXISTS',
+        message: 'Esse telefone já tem acesso cadastrado. Clique em "Entrar" ou fale com o Suporte se esqueceu a senha.'
+      });
+      return;
+    }
+
+    const pinHash = await bcrypt.hash(parsed.data.pin, 10);
+    const conta = await ContaClienteModel.create({
+      nome: parsed.data.nome,
+      whatsapp,
+      pinHash
+    });
+
+    const token = signClientToken(conta.id, conta.whatsapp);
+
+    res.status(201).json({
+      token,
+      cliente: {
+        id: conta.id,
+        nome: conta.nome,
+        whatsapp: conta.whatsapp
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientRouter.post('/auth/login', clientAuthLimiter, async (req, res, next) => {
+  try {
+    const parsed = loginClientSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        message: parsed.error.issues[0]?.message || 'Informe telefone e senha de 4 números.'
+      });
+      return;
+    }
+
+    const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
+    const conta = await ContaClienteModel.findOne({ whatsapp }).select('+pinHash');
+
+    if (!conta) {
+      res.status(401).json({
+        error: 'INVALID_CREDENTIALS',
+        message: 'Telefone ou senha de 4 dígitos incorretos.'
+      });
+      return;
+    }
+
+    const now = new Date();
+    if (conta.bloqueadoAte && conta.bloqueadoAte > now) {
+      res.status(429).json({
+        error: 'ACCOUNT_LOCKED',
+        message: 'Acesso temporariamente bloqueado por excesso de tentativas. Aguarde 15 min ou fale com o Suporte.'
+      });
+      return;
+    }
+
+    const pinOk = await bcrypt.compare(parsed.data.pin, conta.pinHash);
+    if (!pinOk) {
+      conta.tentativasFalhas += 1;
+      if (conta.tentativasFalhas >= 5) {
+        conta.bloqueadoAte = new Date(now.getTime() + 15 * 60 * 1000);
+        conta.tentativasFalhas = 0;
+      }
+      await conta.save();
+
+      res.status(401).json({
+        error: 'INVALID_CREDENTIALS',
+        message: 'Telefone ou senha de 4 dígitos incorretos.'
+      });
+      return;
+    }
+
+    if (conta.tentativasFalhas > 0 || conta.bloqueadoAte) {
+      conta.tentativasFalhas = 0;
+      conta.bloqueadoAte = undefined;
+      await conta.save();
+    }
+
+    const token = signClientToken(conta.id, conta.whatsapp);
+    res.json({
+      token,
+      cliente: {
+        id: conta.id,
+        nome: conta.nome,
+        whatsapp: conta.whatsapp
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientRouter.get('/me', requireClientAuth, async (req: ClientAuthenticatedRequest, res, next) => {
+  try {
+    const conta = await ContaClienteModel.findById(req.contaClienteId).select('nome whatsapp').lean();
+    if (!conta) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Conta não encontrada.' });
+      return;
+    }
+    res.json({ cliente: { id: conta._id, nome: conta.nome, whatsapp: conta.whatsapp } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientRouter.get(
+  '/agendamentos',
+  requireClientAuth,
+  async (req: ClientAuthenticatedRequest, res, next) => {
+    try {
+      const fichas = await ClienteModel.find({ whatsapp: req.clientWhatsapp })
+        .select('_id')
+        .lean();
+
+      if (fichas.length === 0) {
+        res.json({ proximos: [], historico: [] });
+        return;
+      }
+
+      const clienteIds = fichas.map((f) => f._id);
+      const todos = await AgendamentoModel.find({ clienteId: { $in: clienteIds } })
+        .populate('profissionalId', 'nomeFantasia slug categoria bairro rua fotoUrl whatsapp')
+        .sort({ dataHora: -1 })
+        .limit(100)
+        .lean();
+
+      const now = new Date();
+      const proximos: typeof todos = [];
+      const historico: typeof todos = [];
+
+      for (const item of todos) {
+        if (['pendente', 'confirmado'].includes(item.status) && new Date(item.dataHora) >= now) {
+          proximos.push(item);
+        } else {
+          historico.push(item);
+        }
+      }
+
+      proximos.sort((a, b) => new Date(a.dataHora).getTime() - new Date(b.dataHora).getTime());
+
+      res.json({ proximos, historico });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+clientRouter.get(
+  '/lojas',
+  requireClientAuth,
+  async (req: ClientAuthenticatedRequest, res, next) => {
+    try {
+      const fichas = await ClienteModel.find({ whatsapp: req.clientWhatsapp })
+        .populate('profissionalId', 'nomeFantasia slug categoria bairro rua fotoUrl temaCor statusAssinatura')
+        .sort({ ultimaVisita: -1, updatedAt: -1 })
+        .lean();
+
+      const lojas = fichas
+        .map((f) => {
+          const pro = f.profissionalId as unknown as {
+            _id: string;
+            nomeFantasia: string;
+            slug: string;
+            categoria?: string;
+            bairro: string;
+            rua?: string;
+            fotoUrl?: string;
+            temaCor?: string;
+            statusAssinatura?: string;
+          } | null;
+
+          if (!pro || pro.statusAssinatura === 'suspenso') return null;
+
+          return {
+            id: pro._id,
+            nomeFantasia: pro.nomeFantasia,
+            slug: pro.slug,
+            categoria: pro.categoria || 'manicure',
+            bairro: pro.bairro,
+            rua: pro.rua,
+            fotoUrl: pro.fotoUrl,
+            temaCor: pro.temaCor || 'rose',
+            ultimaVisita: f.ultimaVisita || f.updatedAt,
+            totalGasto: f.totalGasto || 0
+          };
+        })
+        .filter(Boolean);
+
+      res.json({ lojas });
+    } catch (err) {
+      next(err);
+    }
+  }
+);

@@ -1,8 +1,10 @@
+import { Headphones } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CATEGORIAS_LISTA, CategoriaProfissional } from '../data/categorias';
 import '../features/landing/landing.css';
 import { ApiError, loginPro, registerPro, setToken } from '../lib/api';
+import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../lib/support';
 
 interface AuthPageProps {
   mode: 'login' | 'register';
@@ -167,6 +169,20 @@ export function AuthPage({ mode }: AuthPageProps) {
           >
             {loading ? 'Aguarde...' : isRegister ? 'Começar 14 dias grátis' : 'Entrar'}
           </button>
+
+          <div className="border-t border-[#F4EEE8] pt-3 text-center">
+            <a
+              href={getSupportWhatsappUrl(isRegister ? 'duvida_pro' : 'reset_pro', whatsapp)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#177245] hover:underline"
+            >
+              <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+              {isRegister
+                ? `Dúvidas? Fale com o Suporte ${SUPPORT_WHATSAPP_DISPLAY}`
+                : `Esqueceu a senha? Fale com o Suporte ${SUPPORT_WHATSAPP_DISPLAY}`}
+            </a>
+          </div>
         </form>
 
         <p className="text-center text-xs text-[#635652]">

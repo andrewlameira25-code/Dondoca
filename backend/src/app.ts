@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { getDatabaseStatus } from './config/database';
 import { env } from './config/env';
 import { authRouter } from './routes/auth.routes';
+import { clientRouter } from './routes/client.routes';
 import { proRouter } from './routes/pro.routes';
 import { publicRouter } from './routes/public.routes';
 
@@ -31,7 +32,19 @@ export function createApp() {
     }
   });
 
+  const clientAuthLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'TOO_MANY_ATTEMPTS',
+      message: 'Muitas tentativas seguidas. Aguarde 15 minutos ou fale com o Suporte.'
+    }
+  });
+
   app.use('/api/public', publicLimiter);
+  app.use('/api/client/auth', clientAuthLimiter);
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -46,6 +59,7 @@ export function createApp() {
 
   app.use('/api/auth', authRouter);
   app.use('/api/pro', proRouter);
+  app.use('/api/client', clientRouter);
   app.use('/api/public', publicRouter);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

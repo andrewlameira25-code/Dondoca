@@ -18,6 +18,9 @@ const SalesPageBuilder = lazy(() =>
 const ShareKitPage = lazy(() =>
   import('./pages/ShareKitPage').then((m) => ({ default: m.ShareKitPage }))
 );
+const ClienteAreaPage = lazy(() =>
+  import('./features/cliente/ClienteAreaPage').then((m) => ({ default: m.ClienteAreaPage }))
+);
 
 function RouteFallback() {
   return (
@@ -38,6 +41,7 @@ export function App() {
         <Route path="/painel" element={<DashboardPage />} />
         <Route path="/painel/pagina" element={<SalesPageBuilder />} />
         <Route path="/painel/divulgar" element={<ShareKitPage />} />
+        <Route path="/cliente" element={<ClienteAreaPage />} />
         <Route path="/m/:slug" element={<PublicProfilePage />} />
         <Route path="/agendamento/:token" element={<BookingTokenPage />} />
       </Routes>

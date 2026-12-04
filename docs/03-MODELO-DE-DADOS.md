@@ -101,6 +101,18 @@ Auditoria e controle de custo de mensageria.
 | `erro` | String | Não | Detalhe técnico se falhou |
 | `custoEstimado` | Number | Sim | Default `0` (monitoramento de margem) |
 
-## 6. `Assinatura` (`assinaturas`) e `Avaliacao` (`avaliacoes`)
+## 6. `ContaCliente` (`contas_cliente`)
+
+Acesso opcional da cliente final à Área da Cliente (`/cliente`) com PIN numérico de 4 dígitos.
+
+| Campo | Tipo | Obrigatório | Detalhes |
+|---|---|---|---|
+| `nome` | String | Sim | Nome da cliente |
+| `whatsapp` | String | Sim | Único, E.164 (`5591...`), indexado |
+| `pinHash` | String | Sim | Hash bcrypt do PIN de 4 dígitos (`select: false`) |
+| `tentativasFalhas` | Number | Sim | Default `0` (trava 15 min ao atingir 5 erros) |
+| `bloqueadoAte` | Date | Não | Timestamp de desbloqueio após excesso de tentativas |
+
+## 7. `Assinatura` (`assinaturas`) e `Avaliacao` (`avaliacoes`)
 - `Assinatura`: `profissionalId`, `plano`, `status`, `vencimento`, `gatewayId`, `historicoPagamentos[]`.
 - `Avaliacao` (Fase 2): `agendamentoId` (único), `profissionalId`, `nota` (1–5), `comentario`, `aprovada`, `denunciada`.

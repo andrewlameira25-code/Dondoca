@@ -47,7 +47,17 @@ Formato: JSON (`Content-Type: application/json`)
 | `GET` | `/pro/financeiro/hoje` | JWT | Caixa do dia (total concluído por forma de pagamento). |
 | `GET` | `/pro/mensagens` | JWT | Histórico de disparos de WhatsApp (`MensagemLog`) do inquilino. |
 
-## 5. Padrão de Erros
+## 5. Área da Cliente (`/api/client/*` — PIN 4 dígitos)
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `POST` | `/client/auth/register` | Pública (rate limit) | Cria acesso rápido da cliente (nome, whatsapp, pin de 4 dígitos) e retorna JWT `client`. |
+| `POST` | `/client/auth/login` | Pública (rate limit) | Autentica por WhatsApp + PIN de 4 dígitos (bloqueia 15 min após 5 erros). |
+| `GET` | `/client/me` | JWT `client` | Retorna nome e WhatsApp da cliente conectada (para auto-preenchimento em `/m/:slug`). |
+| `GET` | `/client/agendamentos` | JWT `client` | Retorna `{ proximos, historico }` em todas as lojas onde a titular agendou. |
+| `GET` | `/client/lojas` | JWT `client` | Retorna lista de lojas/profissionais onde ela já agendou para re-agendar em 1 toque. |
+
+## 6. Padrão de Erros
 
 ```json
 {

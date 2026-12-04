@@ -1,15 +1,17 @@
 import {
   ArrowRight,
+  BellRing,
   CalendarCheck2,
   Check,
+  Headphones,
   ImagePlus,
-  QrCode,
   ShieldCheck,
-  Wallet
+  UserCheck
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CategoriaProfissional } from '../../data/categorias';
+import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import { ComparativoCadernoVsDondoca } from './ComparativoCadernoVsDondoca';
 import { FaqManicure } from './FaqManicure';
 import { SimuladorPerdaFaltas } from './SimuladorPerdaFaltas';
@@ -48,19 +50,19 @@ export function LandingPage() {
           <nav aria-label="Acesso rápido" className="flex items-center gap-2 sm:gap-3">
             <Link
               to="/cliente"
-              className="hidden text-xs font-semibold text-[#635652] hover:text-[#B81D4E] sm:inline-block"
+              className="text-xs font-semibold text-[#635652] hover:text-[#B81D4E]"
             >
               Meus horários
             </Link>
             <Link
               to="/entrar"
-              className="dondoca-cta-secundario px-3.5 py-2 text-xs font-semibold sm:text-sm"
+              className="dondoca-cta-secundario px-3 py-2 text-xs font-semibold sm:px-3.5 sm:text-sm"
             >
               Entrar
             </Link>
             <Link
               to={cadastroComEspaco}
-              className="dondoca-cta-primario px-3.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
+              className="dondoca-cta-primario px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
             >
               Testar grátis
             </Link>
@@ -73,7 +75,7 @@ export function LandingPage() {
         <section aria-labelledby="hero-headline" className="grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="space-y-6 lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#E8C5D1] bg-[#FDF1F5] px-3.5 py-1 text-xs font-semibold text-[#B81D4E]">
-              <span>Para pequenas empreendedoras autônomas</span>
+              <span>9 áreas da beleza e bem-estar</span>
               <span aria-hidden="true">•</span>
               <span>Zero comissão</span>
             </div>
@@ -82,12 +84,13 @@ export function LandingPage() {
               id="hero-headline"
               className="dondoca-titulo text-[2.15rem] font-bold text-[#1F1918] sm:text-5xl"
             >
-              Chega de cliente sumir sem avisar. Sua agenda trabalha sozinha no WhatsApp.
+              Chega de cliente sumir sem avisar. Sua agenda trabalha sozinha no celular e no WhatsApp.
             </h1>
 
             <p className="max-w-xl text-base text-[#635652] sm:text-lg">
-              Manicure, cabelo, trancista, estética, massoterapia e atendimento autônomo: tenha sua
-              página própria, sinal via Pix direto e lembrete automático 2h antes.{' '}
+              Manicure, cabelo, trancista, estética, sobrancelha, maquiagem, depilação e
+              massoterapia: tenha sua página própria, notificações no celular, lembretes pelo seu
+              WhatsApp e sinal Pix direto sem taxas.{' '}
               <strong className="font-semibold text-[#1F1918]">
                 14 dias grátis, depois R$ 10/mês fixo.
               </strong>
@@ -116,7 +119,7 @@ export function LandingPage() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#177245]" aria-hidden="true" />
-                Pronta em 5 minutos no celular
+                Notificações no celular (pro e cliente)
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#177245]" aria-hidden="true" />
@@ -151,70 +154,78 @@ export function LandingPage() {
 
           <div className="grid gap-4 md:grid-cols-12">
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-7">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF1F5] text-[#B81D4E]">
-                <ImagePlus className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EBF7F0] text-[#177245]">
+                <BellRing className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-lg font-bold text-[#1F1918]">
-                  Construtor da sua Página de Vendas
+                  Seu WhatsApp Conectado + Notificações no Celular
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Coloque sua foto, capa, até 12 fotos do seu portfólio, escolha sua paleta de cores,
-                  configure atendimento em domicílio e sinal via Pix sem taxas.
+                  Conecte seu próprio WhatsApp por QR Code para enviar confirmações e lembretes 2h
+                  antes automaticamente. Você e sua cliente também recebem alertas Push direto na
+                  tela do celular em cada novidade.
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF6E7] text-[#B45309]">
-                <QrCode className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF1F5] text-[#B81D4E]">
+                <UserCheck className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-lg font-bold text-[#1F1918]">
-                  Placa de QR Code + Cartão pro Status
+                  Área da Cliente com PIN de 4 números
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Baixe em 1 toque a placa para colar no espelho e o cartão vertical pronto para
-                  postar nos Status do WhatsApp.
+                  Ao agendar, a própria cliente escolhe uma senha rápida de 4 números e acessa{' '}
+                  <strong>Meus Horários</strong> para ver próximos atendimentos, histórico e
+                  profissionais favoritas — sem baixar app.
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EBF7F0] text-[#177245]">
-                <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF6E7] text-[#B45309]">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-[#1F1918]">Painel "Hoje" + Bloqueios</h3>
+                <h3 className="text-base font-bold text-[#1F1918]">
+                  Sinal Pix Direto + Prazo de Cancelamento
+                </h3>
                 <p className="text-sm text-[#635652]">
-                  Veja a fila do dia em ordem, bloqueie um curso ou folga em segundos e evite
-                  conflito de horário.
+                  Peça sinal via Pix direto na sua conta sem taxas e defina o prazo limite de
+                  cancelamento (2h, 6h, 12h ou 24h) com aviso direto no seu WhatsApp.
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-4">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F4EEE8] text-[#1F1918]">
-                <Wallet className="h-5 w-5" aria-hidden="true" />
+                <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-[#1F1918]">Caixa do Dia no Pix</h3>
+                <h3 className="text-base font-bold text-[#1F1918]">
+                  Painel "Hoje" + Encaixe + Caixa do Dia
+                </h3>
                 <p className="text-sm text-[#635652]">
-                  Concluiu a cliente? Marque Pix, dinheiro ou cartão em 1 toque e saiba exatamente
-                  quanto entrou hoje.
+                  Veja a fila do dia, faça encaixe manual em segundos, bloqueie folgas e feche o
+                  caixa no Pix, dinheiro ou cartão com ficha da cliente (LGPD).
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-4">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF1F5] text-[#B81D4E]">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                <ImagePlus className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-[#1F1918]">Ficha da Cliente & LGPD</h3>
+                <h3 className="text-base font-bold text-[#1F1918]">
+                  Página de Vendas + Kit QR Code & Status
+                </h3>
                 <p className="text-sm text-[#635652]">
-                  Anote preferências (“gel nude, alérgica a acetona”), acompanhe faltas e exporte
-                  sua carteira quando quiser.
+                  Até 12 fotos no portfólio, atendimento em domicílio, pré-triagem, serviços de até
+                  8h, placa de QR Code pro espelho e cartão pronto pros Status.
                 </p>
               </div>
             </article>
@@ -238,8 +249,9 @@ export function LandingPage() {
                 14 dias grátis. Depois, R$ 10 por mês e nada mais.
               </h2>
               <p className="text-sm text-[#D6CBC4] sm:text-base">
-                Outros apps cobram R$ 80 a R$ 150 por mês ou mordem comissão em cada unha que você
-                faz. O Dondocca foi desenhado para caber no bolso de quem trabalha por conta própria.
+                Outros apps cobram R$ 80 a R$ 150 por mês ou mordem comissão em cada atendimento que
+                você faz. O Dondocca foi desenhado para caber no bolso de quem trabalha por conta
+                própria.
               </p>
             </div>
 
@@ -254,11 +266,11 @@ export function LandingPage() {
 
               <ul className="mt-4 space-y-2 text-xs font-medium text-[#1F1918]">
                 {[
-                  'Agendamentos ilimitados sem conflito',
-                  'Página própria + até 12 fotos no portfólio',
-                  'Lembretes e confirmação no WhatsApp',
-                  'QR Code do espelho + Cartão pro Status',
-                  'Carteira de clientes com notas + Caixa do Dia'
+                  'Agendamentos ilimitados + Encaixe Manual',
+                  'Seu WhatsApp conectado + Notificações Push no celular',
+                  'Área da Cliente (/cliente) com senha de 4 números',
+                  'Sinal Pix direto sem taxas + prazo de cancelamento',
+                  'Página própria + 12 fotos + QR Code + Caixa do Dia'
                 ].map((beneficio) => (
                   <li key={beneficio} className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-[#177245]" aria-hidden="true" />
@@ -282,7 +294,24 @@ export function LandingPage() {
         <FaqManicure />
       </main>
 
-      <footer className="mx-auto mt-16 max-w-5xl border-t border-[#EAE2DA] px-4 pt-6 text-center text-xs text-[#635652] sm:px-6">
+      <footer className="mx-auto mt-16 max-w-5xl space-y-3 border-t border-[#EAE2DA] px-4 pt-6 text-center text-xs text-[#635652] sm:px-6">
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <Link to="/cliente" className="font-semibold text-[#B81D4E] hover:underline">
+            Sou cliente — Ver meus horários
+          </Link>
+          <span aria-hidden="true" className="text-[#D6CBC4]">
+            •
+          </span>
+          <a
+            href={getSupportWhatsappUrl('duvida_pro')}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 font-semibold text-[#177245] hover:underline"
+          >
+            <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+            Suporte Oficial WhatsApp: {SUPPORT_WHATSAPP_DISPLAY}
+          </a>
+        </div>
         <p>
           <strong className="text-[#1F1918]">Dondocca</strong> — Agenda para Pequenas Empreendedoras
           Autônomas. Seus dados e sua carteira são 100% seus (LGPD).

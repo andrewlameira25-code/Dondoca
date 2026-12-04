@@ -4,9 +4,21 @@ import { useState } from 'react';
 const PERGUNTAS = [
   {
     id: 'cliente-baixa-app',
-    pergunta: 'Minha cliente precisa baixar algum aplicativo ou criar senha?',
+    pergunta: 'Minha cliente precisa baixar algum aplicativo para agendar?',
     resposta:
-      'Não! Ela abre o seu link direto no navegador do celular (mesmo em 3G), escolhe o serviço, vê os horários livres e digita só o nome e o WhatsApp. Leva menos de 30 segundos.'
+      'Não! Ela abre o seu link direto no navegador do celular, escolhe o serviço, vê os horários livres, informa nome, WhatsApp e escolhe uma senha simples de 4 números (PIN). Depois pode entrar em "Meus Horários" quando quiser para acompanhar ou cancelar.'
+  },
+  {
+    id: 'notificacoes-whatsapp',
+    pergunta: 'Como funcionam as notificações no celular e o WhatsApp automático?',
+    resposta:
+      'Você conecta seu próprio WhatsApp escaneando um QR Code no painel para o sistema enviar confirmações e lembretes 2h antes. Além disso, tanto você quanto a cliente podem ativar notificações Push direto na tela do celular em 1 toque.'
+  },
+  {
+    id: 'sinal-pix',
+    pergunta: 'O dinheiro do Sinal via Pix cai direto na minha conta?',
+    resposta:
+      'Sim, 100% direto na sua chave Pix, sem intermediários e sem taxas. A cliente copia sua chave no agendamento, envia o comprovante no seu WhatsApp e você aprova o sinal em 1 clique no painel.'
   },
   {
     id: 'cartao-no-teste',
@@ -24,7 +36,7 @@ const PERGUNTAS = [
     id: 'dados-carteira',
     pergunta: 'E se eu não quiser continuar depois? Perco minhas clientes?',
     resposta:
-      'Nunca. Seus dados e sua carteira de clientes são seus (LGPD). Você pode exportar tudo em 1 clique a qualquer momento, e sua conta pode continuar no plano Free limitado.'
+      'Nunca. Seus dados e sua carteira de clientes são seus (LGPD). Você pode exportar tudo em 1 clique a qualquer momento.'
   }
 ];
 

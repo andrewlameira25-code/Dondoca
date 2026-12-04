@@ -68,3 +68,4 @@
 ## Entregas Pós-Beta Concluídas
 - [x] **Notificações Push Nativas (W3C Web Push + VAPID, custo zero)** para Empreendedora (`/painel`) e Cliente (`/cliente` e `/agendamento/:token`), com banner persistente solicitando ativação ao entrar enquanto a permissão não estiver concedida.
 - [x] **PIN de 4 números escolhido pela própria cliente no agendamento (`/m/:slug`)** + auto-login em `/cliente` + card destacado de rotina para acompanhar horários em `/agendamento/:token` e link `/cliente` na mensagem WhatsApp.
+- [x] **Página de Vendas Raiz (`/`) atualizada** com proposta completa multi-categorias (9 áreas), WhatsApp conectado + Notificações Push, Área da Cliente (`/cliente`) com PIN de 4 números, Sinal Pix direto sem taxas, Prazo de Cancelamento, Encaixe Manual, FAQ atualizado e Suporte Oficial no rodapé.

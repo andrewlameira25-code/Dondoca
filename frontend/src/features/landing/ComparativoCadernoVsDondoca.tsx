@@ -1,17 +1,17 @@
 import { Check, X } from 'lucide-react';
 
 const DORES_CADERNO = [
-  'Responde "tem horário hoje?" no meio da cutícula.',
+  'Responde "tem horário hoje?" no meio do atendimento.',
   'Anota duas clientes no mesmo horário sem querer.',
-  'Fica sem graça de ficar mandando mensagem cobrando confirmação.',
+  'Fica sem graça de ficar mandando mensagem cobrando confirmação ou sinal.',
   'Cliente falta em cima da hora e você fica com a cadeira vazia.'
 ];
 
 const GANHOS_DONDOCA = [
   'Você só manda seu link — a cliente vê os horários livres e marca sozinha.',
-  'Trava anti-conflito: dois pedidos no mesmo horário nunca se atropelam.',
-  'WhatsApp pede confirmação sozinho e lembra a cliente 2h antes.',
-  'Cliente que falta 2 vezes passa a ter que confirmar em 1h automaticamente.'
+  'Trava anti-conflito + intervalo automático entre clientes e serviços de até 8h.',
+  'Seu WhatsApp + notificações no celular confirmam e lembram 2h antes.',
+  'Sinal via Pix direto sem taxas + prazo configurável de cancelamento.'
 ];
 
 export function ComparativoCadernoVsDondoca() {

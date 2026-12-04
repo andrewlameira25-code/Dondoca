@@ -57,7 +57,18 @@ Teste local: abra `http://localhost:8080` no navegador (deve retornar `{"status"
 
 *(Alternativa com Docker para VPS Linux: existe também `infra/evolution/docker-compose.yml` com Evolution API v2 + Postgres + Redis.)*
 
-### Expor para o Render com Cloudflare Tunnel (HTTPS Grátis)
+### Expor para o Render com URL Fixa Grátis (Ngrok — Recomendado no Beta sem domínio próprio)
+1. Crie conta grátis em `dashboard.ngrok.com`, copie seu Authtoken e crie 1 **Static Domain** gratuito (ex.: `seu-nome.ngrok-free.app`).
+2. Rode 1 vez no PowerShell:
+   ```powershell
+   winget install -e --id Ngrok.Ngrok
+   ngrok config add-authtoken <SEU_AUTHTOKEN>
+   ```
+3. Adicione `NGROK_DOMAIN=seu-nome.ngrok-free.app` no arquivo `whatsapp-worker/.env`.
+4. Configure no Render **1 única vez**: `EVOLUTION_API_URL=https://seu-nome.ngrok-free.app`.
+5. Dê duplo clique em **`iniciar-whatsapp-dondocca.bat`** — ele sobe o Worker e o Ngrok na URL fixa automaticamente!
+
+### Alternativa: Expor com Cloudflare Tunnel (HTTPS Grátis)
 No PowerShell:
 ```powershell
 winget install -e --id Cloudflare.cloudflared

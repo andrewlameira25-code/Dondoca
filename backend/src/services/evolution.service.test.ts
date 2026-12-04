@@ -70,7 +70,8 @@ describe('Evolution API Multi-Instância (Dondocca)', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: 'secret-key-123'
+          apikey: 'secret-key-123',
+          'ngrok-skip-browser-warning': '1'
         },
         body: JSON.stringify({
           number: '5591988887777',

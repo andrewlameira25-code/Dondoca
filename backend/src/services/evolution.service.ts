@@ -42,6 +42,7 @@ async function evolutionFetch<T>(path: string, init: RequestInit = {}): Promise<
     headers: {
       'Content-Type': 'application/json',
       apikey: env.EVOLUTION_API_KEY,
+      'ngrok-skip-browser-warning': '1',
       ...(init.headers || {})
     }
   });

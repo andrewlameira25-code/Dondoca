@@ -213,7 +213,8 @@ export class EvolutionApiProvider implements IWhatsAppProvider {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: this.apiKey
+          apikey: this.apiKey,
+          'ngrok-skip-browser-warning': '1'
         },
         body: JSON.stringify({
           number: numberDigits,

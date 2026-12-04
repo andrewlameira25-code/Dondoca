@@ -6,6 +6,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   MONGODB_URI: z.string().optional().default(''),
   JWT_SECRET: z.string().min(16).default('dev-secret-change-in-production-dondoca'),
+  ADMIN_PASSWORD: z.string().optional().default(''),
   APP_TIMEZONE: z.string().default('America/Belem'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   WHATSAPP_PROVIDER: z.enum(['mock', 'hybrid', 'meta_cloud']).default('mock'),

@@ -54,6 +54,7 @@
 - [x] Redesign editorial de `/onboarding` (serviços 1-toque, copiar Seg para Ter–Sex + almoço, stepper numerado) e `/m/:slug` (badge Aberta agora em `America/Belem`, compartilhar nativo, skeletons e máscara de WhatsApp)
 - [x] Expansão Multi-Categorias (Pequenas Empreendedoras Autônomas — 9 áreas) + Duração até 8h + Buffer entre atendimentos + Domicílio + Pré-triagem + Sinal Pix direto (Onda 1 + RF46, `docs/07-EXPANSAO-MULTI-CATEGORIAS.md`)
 - [x] Área da Cliente (`/cliente`) com acesso opcional por Nome + Telefone + PIN numérico de 4 dígitos (Próximos Horários, Meus Espaços, Histórico e auto-preenchimento em `/m/:slug`) + Canal de Suporte Oficial `(91) 98764-2600` (`docs/08-AREA-DO-CLIENTE.md`)
+- [x] Painel Admin (`/admin`, acesso exclusivo por link direto, protegido por `ADMIN_PASSWORD` + JWT `admin`): KPIs/MRR, alerta Trial 0 agendamentos, alterar planos, Selo Verificado e Reset de Senha/PIN com envio direto no WhatsApp (`docs/09-PAINEL-ADMIN.md`)
 - [ ] Avaliações 1–5 estrelas com filtro automático + denúncia
 - [ ] Lista de espera + aviso de atraso em massa + modo férias
 - [ ] Clientes sumidas (45+ dias) + resumo mensal + InfinitePay recorrente

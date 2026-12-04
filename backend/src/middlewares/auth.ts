@@ -70,3 +70,23 @@ export function requireClientAuth(
     res.status(401).json({ error: 'INVALID_TOKEN', message: 'Sessão expirada. Entre novamente.' });
   }
 }
+
+export function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'UNAUTHORIZED', message: 'Acesso administrativo restrito.' });
+    return;
+  }
+
+  const token = authHeader.slice(7);
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as { role?: string };
+    if (decoded.role !== 'admin') {
+      res.status(401).json({ error: 'FORBIDDEN', message: 'Permissão administrativa necessária.' });
+      return;
+    }
+    next();
+  } catch {
+    res.status(401).json({ error: 'INVALID_TOKEN', message: 'Sessão administrativa expirada.' });
+  }
+}

@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { getDatabaseStatus } from './config/database';
 import { env } from './config/env';
+import { adminRouter } from './routes/admin.routes';
 import { authRouter } from './routes/auth.routes';
 import { clientRouter } from './routes/client.routes';
 import { proRouter } from './routes/pro.routes';
@@ -60,6 +61,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/pro', proRouter);
   app.use('/api/client', clientRouter);
+  app.use('/api/admin', adminRouter);
   app.use('/api/public', publicRouter);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

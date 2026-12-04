@@ -5,6 +5,7 @@ import { env } from '../config/env';
 import {
   AuthenticatedRequest,
   ClientAuthenticatedRequest,
+  requireAdminAuth,
   requireAuth,
   requireClientAuth
 } from './auth';
@@ -78,5 +79,18 @@ describe('middlewares/auth (Isolamento Multi-Inquilino RNF06)', () => {
     requireClientAuth(reqCli, resCli, nextCli);
     expect(resCli.status).toHaveBeenCalledWith(401);
     expect(nextCli).not.toHaveBeenCalled();
+
+    const adminToken = jwt.sign({ role: 'admin' }, env.JWT_SECRET);
+    const reqAdminFail = { headers: { authorization: `Bearer ${proToken}` } } as AuthenticatedRequest;
+    const resAdminFail = createMockRes();
+    const nextAdminFail = vi.fn();
+    requireAdminAuth(reqAdminFail, resAdminFail, nextAdminFail);
+    expect(resAdminFail.status).toHaveBeenCalledWith(401);
+    expect(nextAdminFail).not.toHaveBeenCalled();
+
+    const reqAdminOk = { headers: { authorization: `Bearer ${adminToken}` } } as AuthenticatedRequest;
+    const nextAdminOk = vi.fn();
+    requireAdminAuth(reqAdminOk, createMockRes(), nextAdminOk);
+    expect(nextAdminOk).toHaveBeenCalledOnce();
   });
 });

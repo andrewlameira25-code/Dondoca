@@ -24,6 +24,7 @@
    - `APP_TIMEZONE` = `America/Belem`
    - `MONGODB_URI` = sua string `mongodb+srv://...` do Atlas
    - `JWT_SECRET` = chave aleatória forte (32+ chars)
+   - `ADMIN_PASSWORD` = senha mestra forte para acessar `https://dondocca.vercel.app/admin`
    - `CORS_ORIGIN` = URL da Vercel (ex.: `https://dondocca.vercel.app`) — *pode colocar `*` no 1º minuto e trocar pela URL exata logo após o passo 3*
    - `WHATSAPP_PROVIDER` = `mock` (para testes iniciais) ou `hybrid` (quando ligar seu worker G4)
 3. Após concluir o deploy, abra `https://<seu-servico>.onrender.com/api/health` e confirme `"database": "connected"`.

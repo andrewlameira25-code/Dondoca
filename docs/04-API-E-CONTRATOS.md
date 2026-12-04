@@ -57,7 +57,18 @@ Formato: JSON (`Content-Type: application/json`)
 | `GET` | `/client/agendamentos` | JWT `client` | Retorna `{ proximos, historico }` em todas as lojas onde a titular agendou. |
 | `GET` | `/client/lojas` | JWT `client` | Retorna lista de lojas/profissionais onde ela já agendou para re-agendar em 1 toque. |
 
-## 6. Padrão de Erros
+## 6. Painel Admin (`/api/admin/*` — Acesso por link `/admin`)
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `POST` | `/admin/login` | Pública (rate limit) | Valida `ADMIN_PASSWORD` e retorna JWT exclusivo `admin`. |
+| `GET` | `/admin/overview` | JWT `admin` | Retorna KPIs (MRR, planos, ativação), lista de empreendedoras (com contagem de agendamentos) e contas de clientes. |
+| `PATCH` | `/admin/profissionais/:id/plano` | JWT `admin` | Altera `statusAssinatura` (`trial`/`free`/`pro`/`pro_plus`/`suspenso`). |
+| `PATCH` | `/admin/profissionais/:id/selo` | JWT `admin` | Alterna `seloVerificado` (RF06). |
+| `POST` | `/admin/profissionais/:id/reset-senha` | JWT `admin` | Redefine a senha da empreendedora (suporte). |
+| `POST` | `/admin/clientes/:id/reset-pin` | JWT `admin` | Redefine PIN de 4 dígitos da cliente e remove bloqueio de tentativas. |
+
+## 7. Padrão de Erros
 
 ```json
 {

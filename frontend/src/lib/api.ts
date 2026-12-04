@@ -1,6 +1,21 @@
 import { Profissional, PublicProfissional } from '../types/profile';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+const PROD_API_URL = 'https://dondoca.onrender.com/api';
+
+function resolveApiUrl(): string {
+  const fromEnv = import.meta.env.VITE_API_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://localhost:4000/api';
+    }
+  }
+  return PROD_API_URL;
+}
+
+const API_URL = resolveApiUrl();
 const TOKEN_KEY = 'dondoca_token';
 
 export function getToken(): string | null {

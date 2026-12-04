@@ -2,15 +2,18 @@ import {
   AlertCircle,
   BadgeCheck,
   Calendar,
+  Check,
   Clock,
   CreditCard,
   Instagram,
   MapPin,
   MessageCircle,
+  Share2,
   X
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import '../features/landing/landing.css';
 import {
   ApiError,
   AvailableSlot,
@@ -22,6 +25,7 @@ import {
   BlocoPagina,
   DEFAULT_PAGINA_CONFIG,
   DIAS_SEMANA,
+  HorariosFuncionamento,
   PortfolioItem,
   PublicProfissional,
   Servico,
@@ -38,6 +42,40 @@ function formatDuration(minutes: number): string {
   if (h === 0) return `${m} min`;
   if (m === 0) return `${h}h`;
   return `${h}h${m}`;
+}
+
+function formatPhoneBR(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+function isOpenNowBelem(horarios?: HorariosFuncionamento): boolean {
+  if (!horarios) return false;
+  const now = new Date();
+  const belemYMD = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Belem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now);
+  const dayOfWeek = String(new Date(`${belemYMD}T12:00:00-03:00`).getUTCDay());
+  const dia = horarios[dayOfWeek];
+  if (!dia || !dia.ativo) return false;
+
+  const hm = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Belem',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(now);
+
+  if (hm < dia.inicio || hm >= dia.fim) return false;
+  if (dia.almocoInicio && dia.almocoFim && hm >= dia.almocoInicio && hm < dia.almocoFim) {
+    return false;
+  }
+  return true;
 }
 
 function getNextDays(count = 14): { ymd: string; weekLabel: string; dayNum: string }[] {
@@ -70,6 +108,7 @@ export function PublicProfilePage() {
   const [profile, setProfile] = useState<PublicProfissional | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<PortfolioItem | null>(null);
 
   // Modal de agendamento
@@ -118,6 +157,26 @@ export function PublicProfilePage() {
       .finally(() => setLoadingSlots(false));
   }, [profile, selectedService, selectedDate]);
 
+  async function handleSharePage() {
+    if (!profile) return;
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${profile.nomeFantasia} — Agendamento Online`,
+          text: `Agende seu horário com ${profile.nomeFantasia}:`,
+          url
+        });
+        return;
+      } catch {
+        // Fallback para copiar
+      }
+    }
+    navigator.clipboard.writeText(url);
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 2000);
+  }
+
   async function handleBookingSubmit(e: FormEvent) {
     e.preventDefault();
     if (!profile || !selectedService?._id || !selectedHora) return;
@@ -164,18 +223,24 @@ export function PublicProfilePage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-sm text-slate-500">
-        Carregando agenda...
+      <main className="dondoca-landing min-h-screen px-4 py-8">
+        <div className="mx-auto max-w-lg animate-pulse space-y-4">
+          <div className="h-52 rounded-3xl bg-[#EAE2DA]" />
+          <div className="h-24 rounded-2xl bg-[#EAE2DA]" />
+          <div className="h-44 rounded-2xl bg-[#EAE2DA]" />
+        </div>
       </main>
     );
   }
 
   if (error || !profile) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Ops!</h1>
-          <p className="mt-1 text-sm text-slate-600">{error || 'Página não encontrada.'}</p>
+      <main className="dondoca-landing flex min-h-screen items-center justify-center p-6">
+        <div className="dondoca-card-editorial max-w-sm p-6 text-center">
+          <h1 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Página não encontrada</h1>
+          <p className="mt-2 text-sm text-[#635652]">
+            {error || 'Verifique se o link da manicure foi digitado corretamente.'}
+          </p>
         </div>
       </main>
     );
@@ -202,6 +267,7 @@ export function PublicProfilePage() {
   const instagramHandle = cfg.instagram.replace(/^@/, '').trim();
   const isMinimal = cfg.estiloCabecalho === 'minimal';
   const useCapa = cfg.estiloCabecalho === 'capa' && Boolean(profile.capaUrl);
+  const abertaAgora = isOpenNowBelem(profile.horariosFuncionamento);
 
   const renderBlock = (bloco: BlocoPagina): ReactNode => {
     if (cfg.blocosOcultos.includes(bloco)) return null;
@@ -211,12 +277,12 @@ export function PublicProfilePage() {
       return (
         <section
           key={bloco}
-          className="flex flex-wrap justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
+          className="dondoca-card-editorial flex flex-wrap justify-center gap-1.5 p-3.5"
         >
           {profile.especialidades.map((esp) => (
             <span
               key={esp}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ${tema.badge}`}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${tema.badge}`}
             >
               {esp}
             </span>
@@ -227,27 +293,29 @@ export function PublicProfilePage() {
 
     if (bloco === 'servicos') {
       return (
-        <section
-          key={bloco}
-          className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-        >
-          <h2 className="text-base font-bold text-slate-900">Escolha o serviço</h2>
+        <section key={bloco} className="dondoca-card-editorial space-y-3.5 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Serviços</h2>
+            <span className="text-[11px] font-medium text-[#635652]">
+              Escolha para ver horários livres
+            </span>
+          </div>
 
           {profile.servicos.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhum serviço cadastrado ainda.</p>
+            <p className="text-xs text-[#635652]">Nenhum serviço cadastrado ainda.</p>
           ) : (
             <div className="space-y-2.5">
               {profile.servicos.map((servico, idx) => (
                 <div
                   key={servico._id || idx}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 transition hover:border-[#C98A5B]"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{servico.nome}</p>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
-                      <Clock className="h-3.5 w-3.5" />
+                    <p className="text-sm font-bold text-[#1F1918]">{servico.nome}</p>
+                    <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#635652]">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       {formatDuration(servico.duracaoMin)} •{' '}
-                      <strong className="text-slate-800">{formatCurrency(servico.preco)}</strong>
+                      <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
                     </p>
                   </div>
                   <button
@@ -256,7 +324,7 @@ export function PublicProfilePage() {
                       setSelectedService(servico);
                       setBookingError('');
                     }}
-                    className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${tema.button}`}
+                    className={`shrink-0 rounded-md px-4 py-2 text-xs font-semibold shadow-sm transition ${tema.button}`}
                   >
                     {cfg.textoBotaoAgendar || 'Agendar'}
                   </button>
@@ -271,24 +339,24 @@ export function PublicProfilePage() {
     if (bloco === 'portfolio') {
       if (!profile.portfolio || profile.portfolio.length === 0) return null;
       return (
-        <section
-          key={bloco}
-          className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-        >
-          <h2 className="text-base font-bold text-slate-900">Meus Trabalhos</h2>
+        <section key={bloco} className="dondoca-card-editorial space-y-3 p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Meus Trabalhos</h2>
+            <span className="text-[11px] text-[#635652]">Toque para ampliar</span>
+          </div>
           <div className="grid grid-cols-3 gap-2">
             {profile.portfolio.map((photo, idx) => (
               <button
                 key={photo._id || idx}
                 type="button"
                 onClick={() => setLightboxPhoto(photo)}
-                className="group relative aspect-square overflow-hidden rounded-xl bg-slate-100"
+                className="group relative aspect-square overflow-hidden rounded-xl border border-[#EAE2DA] bg-[#FAF7F4]"
               >
                 <img
                   src={photo.imagemUrl}
-                  alt={photo.legenda || `Trabalho ${idx + 1}`}
+                  alt={photo.legenda || `Trabalho ${idx + 1} de ${profile.nomeFantasia}`}
                   loading="lazy"
-                  className="h-full w-full object-cover transition group-hover:scale-105"
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                 />
               </button>
             ))}
@@ -307,16 +375,16 @@ export function PublicProfilePage() {
       return (
         <section
           key={bloco}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+          className="dondoca-card-editorial flex flex-wrap items-center justify-between gap-2 px-4 py-3.5"
         >
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-            <CreditCard className="h-4 w-4 text-slate-400" /> Formas de pagamento
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F1918]">
+            <CreditCard className="h-4 w-4 text-[#C98A5B]" aria-hidden="true" /> Formas de pagamento
           </span>
           <div className="flex gap-1.5">
             {cfg.formasPagamento.map((m) => (
               <span
                 key={m}
-                className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                className="rounded-full bg-[#EBF7F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#177245]"
               >
                 {labels[m] || m}
               </span>
@@ -331,9 +399,9 @@ export function PublicProfilePage() {
       return (
         <section
           key={bloco}
-          className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#F5D0A9] bg-[#FEF6E7] p-4 text-xs text-[#92400E]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
           <p className="leading-relaxed">{cfg.avisoImportante}</p>
         </section>
       );
@@ -341,25 +409,22 @@ export function PublicProfilePage() {
 
     if (bloco === 'horarios') {
       return (
-        <section
-          key={bloco}
-          className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-        >
-          <h2 className="inline-flex items-center gap-1.5 text-base font-bold text-slate-900">
-            <Calendar className="h-4 w-4 text-slate-500" /> Horários de atendimento
+        <section key={bloco} className="dondoca-card-editorial space-y-2.5 p-5">
+          <h2 className="dondoca-titulo inline-flex items-center gap-2 text-xl font-bold text-[#1F1918]">
+            <Calendar className="h-4 w-4 text-[#C98A5B]" aria-hidden="true" /> Horários
           </h2>
-          <div className="divide-y divide-slate-100 text-xs">
+          <div className="divide-y divide-[#F4EEE8] text-xs">
             {DIAS_SEMANA.map(({ key, label }) => {
               const dia = profile.horariosFuncionamento?.[key];
               return (
-                <div key={key} className="flex items-center justify-between py-1.5">
-                  <span className="text-slate-600">{label}</span>
+                <div key={key} className="flex items-center justify-between py-2">
+                  <span className="text-[#635652]">{label}</span>
                   {dia?.ativo ? (
-                    <span className="font-medium text-slate-900">
+                    <span className="font-semibold text-[#1F1918]">
                       {dia.inicio} às {dia.fim}
                     </span>
                   ) : (
-                    <span className="text-slate-400">Fechado</span>
+                    <span className="text-[#9E918B]">Fechado</span>
                   )}
                 </div>
               );
@@ -373,115 +438,160 @@ export function PublicProfilePage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 pb-12">
+    <main className="dondoca-landing min-h-screen pb-14">
       {/* Faixa promocional no topo */}
       {cfg.chamadaTopo.trim() && (
-        <div className="bg-slate-900 px-4 py-2 text-center text-xs font-semibold text-white">
+        <div className="bg-[#1F1918] px-4 py-2 text-center text-xs font-semibold text-[#F9A8C3]">
           {cfg.chamadaTopo}
         </div>
       )}
 
-      {/* Cabeçalho configurável (Clássico / Com Capa / Minimalista) */}
+      {/* Cabeçalho boutique */}
       <header
         className={
           isMinimal
-            ? 'border-b border-slate-200 bg-white px-4 pb-8 pt-8 text-slate-900'
+            ? 'border-b border-[#EAE2DA] bg-white px-4 pb-8 pt-6 text-[#1F1918]'
             : useCapa
-              ? 'relative overflow-hidden px-4 pb-10 pt-10 text-white'
-              : `bg-gradient-to-br ${tema.headerBg} px-4 pb-10 pt-8 text-white`
+              ? 'relative overflow-hidden px-4 pb-12 pt-6 text-white'
+              : `bg-gradient-to-br ${tema.headerBg} px-4 pb-12 pt-6 text-white`
         }
       >
         {useCapa && profile.capaUrl && (
           <>
             <img
               src={profile.capaUrl}
-              alt="Capa"
+              alt={`Capa de ${profile.nomeFantasia}`}
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-black/55" />
+            <div className="absolute inset-0 bg-[#1F1918]/55" />
           </>
         )}
 
-        <div className="relative mx-auto max-w-md text-center">
-          <div
-            className={`mx-auto flex h-20 w-20 items-center justify-center overflow-hidden border-4 text-2xl font-bold shadow-sm ${avatarRadius} ${
-              isMinimal
-                ? 'border-slate-200 bg-slate-100 text-slate-700'
-                : 'border-white/40 bg-white/20 text-white'
-            }`}
-          >
-            {profile.fotoUrl ? (
-              <img
-                src={profile.fotoUrl}
-                alt={profile.nomeFantasia}
-                className="h-full w-full object-cover"
+        <div className="relative mx-auto max-w-lg">
+          {/* Barra superior: status aberta/fechada + compartilhar */}
+          <div className="mb-4 flex items-center justify-between">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                abertaAgora
+                  ? isMinimal
+                    ? 'bg-[#EBF7F0] text-[#177245]'
+                    : 'bg-emerald-500/25 text-white backdrop-blur-sm'
+                  : isMinimal
+                    ? 'bg-[#F4EEE8] text-[#635652]'
+                    : 'bg-black/25 text-white/90 backdrop-blur-sm'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${abertaAgora ? 'bg-emerald-400' : 'bg-amber-300'}`}
               />
-            ) : (
-              initials
-            )}
+              {abertaAgora ? 'Aberta agora' : 'Agenda online 24h'}
+            </span>
+
+            <button
+              type="button"
+              onClick={handleSharePage}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                isMinimal
+                  ? 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918]'
+                  : 'bg-white/20 text-white backdrop-blur-sm hover:bg-white/30'
+              }`}
+            >
+              {copiedShare ? (
+                <>
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> Copiado
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" /> Compartilhar
+                </>
+              )}
+            </button>
           </div>
 
-          <h1 className="mt-3 inline-flex items-center justify-center gap-1.5 text-2xl font-bold">
-            {profile.nomeFantasia}
-            {profile.seloVerificado && <BadgeCheck className="h-5 w-5" />}
-          </h1>
-
-          <p
-            className={`mt-1 inline-flex items-center justify-center gap-1 text-xs ${
-              isMinimal ? 'text-slate-500' : 'text-white/90'
-            }`}
-          >
-            <MapPin className="h-3.5 w-3.5" />
-            {profile.bairro}
-            {profile.rua ? ` • ${profile.rua}` : ''}
-          </p>
-
-          {profile.bio && (
-            <p className={`mt-3 text-sm ${isMinimal ? 'text-slate-600' : 'text-white/95'}`}>
-              {profile.bio}
-            </p>
-          )}
-
-          {/* Atalhos rápidos (WhatsApp e Instagram) */}
-          {(instagramHandle || profile.whatsappPublico) && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {profile.whatsappPublico && (
-                <a
-                  href={`https://wa.me/${profile.whatsappPublico}?text=${encodeURIComponent(
-                    `Oi ${profile.nomeFantasia}! Vim pela sua página de agendamento.`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                </a>
-              )}
-              {instagramHandle && (
-                <a
-                  href={`https://instagram.com/${instagramHandle}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                    isMinimal
-                      ? 'border border-slate-300 bg-white text-slate-800'
-                      : 'bg-white/20 text-white backdrop-blur-sm hover:bg-white/30'
-                  }`}
-                >
-                  <Instagram className="h-3.5 w-3.5" /> @{instagramHandle}
-                </a>
+          <div className="text-center">
+            <div
+              className={`mx-auto flex h-24 w-24 items-center justify-center overflow-hidden border-4 text-2xl font-bold shadow-md ${avatarRadius} ${
+                isMinimal
+                  ? 'border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918]'
+                  : 'border-white/40 bg-white/20 text-white'
+              }`}
+            >
+              {profile.fotoUrl ? (
+                <img
+                  src={profile.fotoUrl}
+                  alt={profile.nomeFantasia}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials
               )}
             </div>
-          )}
+
+            <h1 className="dondoca-titulo mt-3 inline-flex items-center justify-center gap-1.5 text-3xl font-bold">
+              {profile.nomeFantasia}
+              {profile.seloVerificado && <BadgeCheck className="h-5 w-5" aria-label="Verificada" />}
+            </h1>
+
+            <p
+              className={`mt-1 inline-flex items-center justify-center gap-1 text-xs ${
+                isMinimal ? 'text-[#635652]' : 'text-white/90'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              {profile.bairro}
+              {profile.rua ? ` • ${profile.rua}` : ''}
+            </p>
+
+            {profile.bio && (
+              <p
+                className={`mx-auto mt-3 max-w-sm text-sm leading-relaxed ${
+                  isMinimal ? 'text-[#635652]' : 'text-white/95'
+                }`}
+              >
+                {profile.bio}
+              </p>
+            )}
+
+            {(instagramHandle || profile.whatsappPublico) && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {profile.whatsappPublico && (
+                  <a
+                    href={`https://wa.me/${profile.whatsappPublico}?text=${encodeURIComponent(
+                      `Oi ${profile.nomeFantasia}! Vim pela sua página de agendamento.`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#177245] px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#125a36]"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> WhatsApp
+                  </a>
+                )}
+                {instagramHandle && (
+                  <a
+                    href={`https://instagram.com/${instagramHandle}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold ${
+                      isMinimal
+                        ? 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918]'
+                        : 'bg-white/20 text-white backdrop-blur-sm hover:bg-white/30'
+                    }`}
+                  >
+                    <Instagram className="h-3.5 w-3.5" aria-hidden="true" /> @{instagramHandle}
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Blocos dinâmicos na ordem definida pela manicure */}
-      <div className={`mx-auto max-w-md space-y-4 px-4 ${isMinimal ? 'mt-4' : '-mt-5 relative'}`}>
+      {/* Blocos dinâmicos */}
+      <div className={`mx-auto max-w-lg space-y-4 px-4 ${isMinimal ? 'mt-5' : '-mt-6 relative'}`}>
         {cfg.ordemBlocos.map((bloco) => renderBlock(bloco))}
 
-        <footer className="pt-2 text-center text-[11px] text-slate-400">
-          Agenda inteligente por <strong>Dondocca</strong>
+        <footer className="pt-3 text-center text-[11px] text-[#8E817C]">
+          Agenda inteligente por <strong className="text-[#1F1918]">Dondocca</strong>
         </footer>
       </div>
 
@@ -489,16 +599,16 @@ export function PublicProfilePage() {
       {lightboxPhoto && (
         <div
           onClick={() => setLightboxPhoto(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1918]/90 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-md overflow-hidden rounded-2xl bg-slate-900"
+            className="relative max-w-md overflow-hidden rounded-2xl bg-[#1F1918]"
           >
             <button
               type="button"
               onClick={() => setLightboxPhoto(null)}
-              className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white"
+              className="absolute right-2.5 top-2.5 rounded-full bg-black/60 p-1.5 text-white"
               aria-label="Fechar foto"
             >
               <X className="h-5 w-5" />
@@ -509,7 +619,7 @@ export function PublicProfilePage() {
               className="max-h-[75vh] w-full object-contain"
             />
             {lightboxPhoto.legenda && (
-              <p className="px-4 py-3 text-center text-xs text-slate-200">
+              <p className="px-4 py-3 text-center text-xs text-[#EAE2DA]">
                 {lightboxPhoto.legenda}
               </p>
             )}
@@ -517,25 +627,35 @@ export function PublicProfilePage() {
         </div>
       )}
 
-      {/* Modal de Agendamento Real (sem login) */}
+      {/* Modal de Agendamento sem login */}
       {selectedService && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-modal-agendar"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#1F1918]/55 p-0 sm:items-center sm:p-4"
+        >
+          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[#EAE2DA] bg-white p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
                   Agendar horário
                 </p>
-                <h3 className="text-base font-bold text-slate-900">{selectedService.nome}</h3>
-                <p className="text-xs text-slate-600">
+                <h3
+                  id="titulo-modal-agendar"
+                  className="dondoca-titulo text-xl font-bold text-[#1F1918]"
+                >
+                  {selectedService.nome}
+                </h3>
+                <p className="text-xs text-[#635652]">
                   {formatDuration(selectedService.duracaoMin)} •{' '}
-                  {formatCurrency(selectedService.preco)}
+                  <strong className="text-[#1F1918]">{formatCurrency(selectedService.preco)}</strong>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedService(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-[#635652] hover:bg-[#FAF7F4]"
                 aria-label="Fechar"
               >
                 <X className="h-5 w-5" />
@@ -544,13 +664,16 @@ export function PublicProfilePage() {
 
             <form onSubmit={handleBookingSubmit} className="mt-4 space-y-4">
               {bookingError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
                   {bookingError}
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-xs font-bold text-[#1F1918]">
                   1. Escolha o dia
                 </label>
                 <div className="flex gap-2 overflow-x-auto pb-1">
@@ -561,13 +684,13 @@ export function PublicProfilePage() {
                         key={d.ymd}
                         type="button"
                         onClick={() => setSelectedDate(d.ymd)}
-                        className={`flex min-w-[64px] flex-col items-center rounded-xl border px-2.5 py-2 text-xs transition ${
+                        className={`flex min-w-[66px] flex-col items-center rounded-xl border px-2.5 py-2 text-xs transition ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-700'
+                            ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                            : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918]'
                         }`}
                       >
-                        <span className="capitalize opacity-80">{d.weekLabel}</span>
+                        <span className="capitalize opacity-75">{d.weekLabel}</span>
                         <span className="font-bold">{d.dayNum}</span>
                       </button>
                     );
@@ -576,13 +699,17 @@ export function PublicProfilePage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-xs font-bold text-[#1F1918]">
                   2. Horários disponíveis
                 </label>
                 {loadingSlots ? (
-                  <p className="text-xs text-slate-500">Buscando horários livres...</p>
+                  <div className="grid grid-cols-4 gap-2 animate-pulse">
+                    {[1, 2, 3, 4].map((n) => (
+                      <div key={n} className="h-9 rounded-xl bg-[#EAE2DA]" />
+                    ))}
+                  </div>
                 ) : slots.length === 0 ? (
-                  <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+                  <p className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3 text-xs text-[#635652]">
                     Nenhum horário livre nesta data. Tente outro dia acima.
                   </p>
                 ) : (
@@ -594,10 +721,10 @@ export function PublicProfilePage() {
                           key={slot.hora}
                           type="button"
                           onClick={() => setSelectedHora(slot.hora)}
-                          className={`rounded-xl border py-2 text-xs font-semibold transition ${
+                          className={`rounded-lg border py-2 text-xs font-semibold transition ${
                             active
-                              ? 'border-slate-900 bg-slate-900 text-white'
-                              : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                              ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                              : 'border-[#EAE2DA] bg-white text-[#1F1918] hover:bg-[#FAF7F4]'
                           }`}
                         >
                           {slot.hora}
@@ -609,8 +736,8 @@ export function PublicProfilePage() {
               </div>
 
               {selectedHora && (
-                <div className="space-y-3 border-t border-slate-100 pt-3">
-                  <p className="text-xs font-semibold text-slate-700">
+                <div className="space-y-3 border-t border-[#EAE2DA] pt-3.5">
+                  <p className="text-xs font-bold text-[#1F1918]">
                     3. Seus dados (sem precisar criar senha)
                   </p>
                   <input
@@ -619,23 +746,23 @@ export function PublicProfilePage() {
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Seu nome"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                    className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
                   />
                   <input
                     type="tel"
                     required
                     value={whatsapp}
-                    onChange={(e) => setWhatsapp(e.target.value)}
-                    placeholder="Seu WhatsApp com DDD (ex: 91 99999-9999)"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                    onChange={(e) => setWhatsapp(formatPhoneBR(e.target.value))}
+                    placeholder="(91) 99999-9999"
+                    className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
                   />
 
-                  <label className="flex items-start gap-2 text-[11px] text-slate-600">
+                  <label className="flex items-start gap-2 text-[11px] text-[#635652]">
                     <input
                       type="checkbox"
                       checked={consentimentoLGPD}
                       onChange={(e) => setConsentimentoLGPD(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 accent-brand-600"
+                      className="mt-0.5 h-4 w-4 accent-[#B81D4E]"
                     />
                     <span>
                       Autorizo o uso do meu nome e WhatsApp para confirmação e lembretes deste
@@ -646,7 +773,7 @@ export function PublicProfilePage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className={`w-full rounded-xl py-3 text-sm font-semibold transition disabled:opacity-60 ${tema.button}`}
+                    className={`w-full rounded-md py-3 text-sm font-semibold shadow-sm transition disabled:opacity-60 ${tema.button}`}
                   >
                     {submitting ? 'Reservando horário...' : `Reservar para ${selectedHora}`}
                   </button>

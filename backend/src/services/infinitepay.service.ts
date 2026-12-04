@@ -8,11 +8,11 @@ const INFINITEPAY_CHECKOUT_URL = 'https://api.infinitepay.io/invoices/public/che
 const INFINITEPAY_PAYMENT_CHECK_URL = 'https://api.infinitepay.io/invoices/public/checkout/payment_check';
 
 export function isInfinitePayConfigured(): boolean {
-  return Boolean(env.INFINITEPAY_HANDLE.trim());
+  return Boolean(env.INFINITEPAY_API_KEY.trim() || env.INFINITEPAY_HANDLE.trim());
 }
 
 export function getInfinitePayHandle(): string {
-  return env.INFINITEPAY_HANDLE.trim().replace(/^[@$]+/, '');
+  return env.INFINITEPAY_HANDLE.trim().replace(/^[@$]+/, '').toLowerCase();
 }
 
 export function buildOrderNsu(profissionalId: string): string {
@@ -36,8 +36,9 @@ export async function createInfinitePaySubscriptionCheckout(
   orderNsu: string;
   valorCentavos: number;
 }> {
+  const apiKey = env.INFINITEPAY_API_KEY.trim();
   const handle = getInfinitePayHandle();
-  if (!handle) {
+  if (!apiKey && !handle) {
     throw new Error('INFINITEPAY_NOT_CONFIGURED');
   }
 
@@ -48,8 +49,10 @@ export async function createInfinitePaySubscriptionCheckout(
   const appUrl = env.APP_PUBLIC_URL.replace(/\/+$/, '');
   const apiUrl = env.API_PUBLIC_URL.replace(/\/+$/, '');
 
-  const payload = {
-    handle,
+  // Quando X-Api-Key (inchk_...) está presente, a própria chave identifica a conta
+  // (enviar handle divergente ou com maiúsculas causa 403 Forbidden na InfinitePay).
+  const payload: Record<string, unknown> = {
+    ...(!apiKey && handle ? { handle } : {}),
     items: [
       {
         description: `Assinatura Dondocca Pro (${diasAcesso} dias)`,
@@ -59,18 +62,15 @@ export async function createInfinitePaySubscriptionCheckout(
     ],
     order_nsu: orderNsu,
     redirect_url: `${appUrl}/painel?pagamento=retorno&order_nsu=${encodeURIComponent(orderNsu)}`,
-    webhook_url: `${apiUrl}/api/public/webhooks/infinitepay`,
-    customer: {
-      name: input.nome,
-      phone_number: input.whatsapp.startsWith('+') ? input.whatsapp : `+${input.whatsapp}`
-    }
+    webhook_url: `${apiUrl}/api/public/webhooks/infinitepay`
   };
 
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    Accept: 'application/json'
   };
-  if (env.INFINITEPAY_API_KEY.trim()) {
-    headers['X-Api-Key'] = env.INFINITEPAY_API_KEY.trim();
+  if (apiKey) {
+    headers['X-Api-Key'] = apiKey;
   }
 
   const res = await fetch(INFINITEPAY_CHECKOUT_URL, {
@@ -125,23 +125,25 @@ export async function verifyInfinitePayPayment(params: PaymentCheckParams): Prom
   amount?: number;
   captureMethod?: string;
 }> {
+  const apiKey = env.INFINITEPAY_API_KEY.trim();
   const handle = getInfinitePayHandle();
-  if (!handle) {
+  if (!apiKey && !handle) {
     return { paid: false };
   }
 
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    Accept: 'application/json'
   };
-  if (env.INFINITEPAY_API_KEY.trim()) {
-    headers['X-Api-Key'] = env.INFINITEPAY_API_KEY.trim();
+  if (apiKey) {
+    headers['X-Api-Key'] = apiKey;
   }
 
   const res = await fetch(INFINITEPAY_PAYMENT_CHECK_URL, {
     method: 'POST',
     headers,
     body: JSON.stringify({
-      handle,
+      ...(!apiKey && handle ? { handle } : {}),
       order_nsu: params.orderNsu,
       ...(params.transactionNsu ? { transaction_nsu: params.transactionNsu } : {}),
       ...(params.slug ? { slug: params.slug } : {})

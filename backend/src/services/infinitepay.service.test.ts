@@ -6,6 +6,7 @@ describe('infinitepay.service', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     env.INFINITEPAY_HANDLE = '';
+    env.INFINITEPAY_API_KEY = '';
   });
 
   it('gera order_nsu unico com prefixo dondocca-', () => {

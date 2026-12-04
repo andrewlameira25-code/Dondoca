@@ -16,6 +16,20 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Silencia ruído interno do libsignal ao receber mensagens antigas/grupos (worker é somente envio)
+const originalConsoleError = console.error.bind(console);
+console.error = (...args) => {
+  const first = typeof args[0] === 'string' ? args[0] : '';
+  if (
+    first.includes('Bad MAC') ||
+    first.includes('Failed to decrypt message with any known session') ||
+    first.includes('Session error:Error: Bad MAC')
+  ) {
+    return;
+  }
+  originalConsoleError(...args);
+};
+
 const PORT = Number(process.env.PORT || 8080);
 const API_KEY = (process.env.EVOLUTION_API_KEY || '').trim();
 const SESSIONS_DIR = path.join(__dirname, '..', 'sessions');
@@ -88,7 +102,12 @@ async function startInstance(rawName, options = {}) {
     browser: Browsers.ubuntu('Dondocca'),
     printQRInTerminal: false,
     syncFullHistory: false,
-    markOnlineOnConnect: false
+    markOnlineOnConnect: false,
+    shouldIgnoreJid: (jid) =>
+      !jid ||
+      jid.endsWith('@g.us') ||
+      jid === 'status@broadcast' ||
+      jid.endsWith('@newsletter')
   });
 
   entry.sock = sock;

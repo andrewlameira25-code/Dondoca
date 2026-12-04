@@ -509,6 +509,13 @@ export function OnboardingPage() {
               </a>
 
               <Link
+                to="/painel"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Abrir meu Painel "Hoje" →
+              </Link>
+
+              <Link
                 to={`/m/${pro.slug}`}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >

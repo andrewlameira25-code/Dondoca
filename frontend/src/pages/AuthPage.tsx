@@ -29,7 +29,7 @@ export function AuthPage({ mode }: AuthPageProps) {
         : await loginPro({ whatsapp, senha });
 
       setToken(result.token);
-      navigate('/onboarding');
+      navigate(result.profissional.onboardingConcluido ? '/painel' : '/onboarding');
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

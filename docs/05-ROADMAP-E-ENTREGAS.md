@@ -38,10 +38,10 @@
 - [x] Cron de lembretes 2h antes (e 24h opcional) + régua de Trial 14 dias + script raiz `npm run dev` + Commit & Push
 
 ### Entrega 4 — Painel "Hoje", Carteira de Clientes e Caixa do Dia
-- [ ] Tela "Hoje" mobile-first (confirmar, concluir + pagamento, marcar falta)
-- [ ] Gestão de bloqueios manuais
-- [ ] Ficha da cliente (notas, contador de faltas, histórico) + exportação LGPD
-- [ ] Resumo de caixa do dia
+- [x] Tela "Hoje" mobile-first (`/painel` — confirmar, concluir + pagamento Pix/dinheiro/cartão, marcar falta, cancelar)
+- [x] Gestão de bloqueios manuais (`/pro/bloqueios`)
+- [x] Ficha da cliente (notas pessoais, contador de faltas, total gasto) + exportação LGPD em 1 clique (`/pro/clientes/export/lgpd`)
+- [x] Resumo de caixa do dia (`/pro/financeiro/hoje`) + testes de isolamento multi-inquilino + Commit & Push (MVP Fase 1 concluído!)
 
 ---
 

@@ -162,3 +162,116 @@ export async function cancelBookingByToken(
     method: 'POST'
   });
 }
+
+// --- Painel da Manicure (Autenticado) ---
+
+export interface ProBookingItem {
+  _id: string;
+  status: 'pendente' | 'confirmado' | 'concluido' | 'cancelado' | 'falta';
+  dataHora: string;
+  dataFim: string;
+  servicoSnapshot: {
+    nome: string;
+    duracaoMin: number;
+    preco: number;
+  };
+  pagamento?: {
+    metodo: 'pix' | 'dinheiro' | 'cartao';
+    valorPago: number;
+  };
+  clienteId?: {
+    _id: string;
+    nome: string;
+    whatsapp: string;
+    faltas: number;
+    notas?: { texto: string; criadoEm: string }[];
+  };
+}
+
+export interface CaixaResumo {
+  data: string;
+  totalConcluidos: number;
+  totalGeral: number;
+  porMetodo: {
+    pix: number;
+    dinheiro: number;
+    cartao: number;
+  };
+}
+
+export interface BloqueioItem {
+  _id: string;
+  inicio: string;
+  fim: string;
+  motivo?: string;
+}
+
+export interface ClienteItem {
+  _id: string;
+  nome: string;
+  whatsapp: string;
+  faltas: number;
+  totalGasto: number;
+  ultimaVisita?: string;
+  notas: { texto: string; criadoEm: string }[];
+}
+
+export async function fetchProBookings(
+  data?: string
+): Promise<{ data: string; agendamentos: ProBookingItem[] }> {
+  const qs = data ? `?data=${encodeURIComponent(data)}` : '';
+  return request(`/pro/agendamentos${qs}`, { method: 'GET' }, true);
+}
+
+export async function updateProBookingStatus(
+  id: string,
+  payload: {
+    status: 'confirmado' | 'concluido' | 'cancelado' | 'falta';
+    pagamento?: { metodo: 'pix' | 'dinheiro' | 'cartao'; valorPago?: number };
+  }
+): Promise<{ agendamento: ProBookingItem }> {
+  return request(
+    `/pro/agendamentos/${encodeURIComponent(id)}/status`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    true
+  );
+}
+
+export async function fetchCaixaHoje(data?: string): Promise<{ caixa: CaixaResumo }> {
+  const qs = data ? `?data=${encodeURIComponent(data)}` : '';
+  return request(`/pro/financeiro/hoje${qs}`, { method: 'GET' }, true);
+}
+
+export async function fetchBloqueios(): Promise<{ bloqueios: BloqueioItem[] }> {
+  return request('/pro/bloqueios', { method: 'GET' }, true);
+}
+
+export async function createBloqueio(payload: {
+  data: string;
+  horaInicio: string;
+  horaFim: string;
+  motivo?: string;
+}): Promise<{ bloqueio: BloqueioItem }> {
+  return request('/pro/bloqueios', { method: 'POST', body: JSON.stringify(payload) }, true);
+}
+
+export async function deleteBloqueio(id: string): Promise<{ deleted: boolean }> {
+  return request(`/pro/bloqueios/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
+}
+
+export async function fetchClientes(q?: string): Promise<{ clientes: ClienteItem[] }> {
+  const qs = q ? `?q=${encodeURIComponent(q)}` : '';
+  return request(`/pro/clientes${qs}`, { method: 'GET' }, true);
+}
+
+export async function addClienteNota(id: string, texto: string): Promise<{ cliente: ClienteItem }> {
+  return request(
+    `/pro/clientes/${encodeURIComponent(id)}/notas`,
+    { method: 'POST', body: JSON.stringify({ texto }) },
+    true
+  );
+}
+
+export async function exportClientesLGPD(): Promise<unknown> {
+  return request('/pro/clientes/export/lgpd', { method: 'GET' }, true);
+}

@@ -4,10 +4,12 @@ import { AuthenticatedRequest, requireAuth } from '../middlewares/auth';
 import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
 import { slugify } from '../utils/slug';
+import { proPanelRouter } from './pro-panel.routes';
 
 export const proRouter = Router();
 
 proRouter.use(requireAuth);
+proRouter.use(proPanelRouter);
 
 const servicoSchema = z.object({
   _id: z.string().optional(),

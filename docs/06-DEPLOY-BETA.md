@@ -44,12 +44,18 @@
 
 ---
 
-## 4. Conectar o WhatsApp no Beta (Worker Híbrido G4)
+## 4. Manter o Render Free Acordado (Obrigatório para Crons de Lembrete)
 
-Quando quiser disparar mensagens reais no Beta (custo R$ 0):
-1. No seu worker híbrido (mesma base do G4), crie uma instância/sessão `clientId: "dondoca"` vinculada ao número oficial da plataforma.
-2. No Render, configure:
-   - `WHATSAPP_PROVIDER` = `hybrid`
-   - `WHATSAPP_HYBRID_URL` = URL do endpoint `POST` do seu worker
-   - `WHATSAPP_HYBRID_TOKEN` = token Bearer de autenticação do worker
-3. Quando escalar acima de 20–50 manicures, basta trocar para `WHATSAPP_PROVIDER=meta_cloud` e preencher `META_WA_TOKEN` + `META_WA_PHONE_ID` — **zero alteração de código**.
+No plano gratuito do Render, o serviço hiberna após 15 minutos sem tráfego — o que pausa os crons de lembrete 2h antes e expiração de pendentes.
+- Crie um monitor gratuito no **UptimeRobot** ou **cron-job.org** chamando `GET https://<seu-servico>.onrender.com/api/health` a cada **10 minutos**.
+
+---
+
+## 5. Conectar o WhatsApp no Beta (Evolution API Multi-Instância)
+
+Para cada empreendedora conectar o próprio WhatsApp via QR Code ou código de 8 dígitos em `/painel/whatsapp` (custo R$ 0/msg), siga o guia completo em [`docs/10-WHATSAPP-EVOLUTION-MULTI-INSTANCIA.md`](./10-WHATSAPP-EVOLUTION-MULTI-INSTANCIA.md) e configure no Render:
+- `WHATSAPP_PROVIDER` = `evolution`
+- `EVOLUTION_API_URL` = URL HTTPS do seu Cloudflare Tunnel apontando para a Evolution API
+- `EVOLUTION_API_KEY` = mesma chave definida no `infra/evolution/.env`
+
+*(Alternativamente, o sistema continua suportando `hybrid` e `meta_cloud` sem alteração de código.)*

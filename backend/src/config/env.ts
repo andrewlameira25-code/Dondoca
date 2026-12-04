@@ -9,9 +9,12 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().optional().default(''),
   APP_TIMEZONE: z.string().default('America/Belem'),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
-  WHATSAPP_PROVIDER: z.enum(['mock', 'hybrid', 'meta_cloud']).default('mock'),
+  WHATSAPP_PROVIDER: z.enum(['mock', 'hybrid', 'evolution', 'meta_cloud']).default('mock'),
   WHATSAPP_HYBRID_URL: z.string().optional().default(''),
   WHATSAPP_HYBRID_TOKEN: z.string().optional().default(''),
+  EVOLUTION_API_URL: z.string().optional().default(''),
+  EVOLUTION_API_KEY: z.string().optional().default(''),
+  EVOLUTION_FALLBACK_INSTANCE: z.string().optional().default(''),
   META_WA_TOKEN: z.string().optional().default(''),
   META_WA_PHONE_ID: z.string().optional().default('')
 });

@@ -9,11 +9,13 @@ import {
 } from '../models/Profissional';
 import { slugify } from '../utils/slug';
 import { proPanelRouter } from './pro-panel.routes';
+import { proWhatsappRouter } from './pro-whatsapp.routes';
 
 export const proRouter = Router();
 
 proRouter.use(requireAuth);
 proRouter.use(proPanelRouter);
+proRouter.use('/whatsapp', proWhatsappRouter);
 
 const imageStringSchema = z
   .string()

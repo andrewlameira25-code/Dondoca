@@ -28,6 +28,7 @@ Representa a manicure (inquilino/tenant).
 | `categoria` | Enum | Sim | `manicure` \| `cabelo` \| `trancista` \| `estetica` \| `massoterapia` \| `sobrancelha_cilios` \| `maquiagem` \| `depilacao` \| `outros` (default `manicure`) |
 | `horariosFuncionamento` | Map/Object | Sim | Dias `0..6`: `{ ativo, inicio, fim, almocoInicio?, almocoFim? }` |
 | `configAgenda` | Object | Sim | `{ limiteCancelamentoHoras, lembrete24hAtivo, faltasParaConfirmacao1h, intervaloEntreAtendimentosMin (0\|10\|15\|30), modalidadeAtendimento, taxaDeslocamento?, chavePix?, perguntasPreTriagem[], modoAusenteAte? }` |
+| `whatsappConexao` | Object | Não | `{ instanceName, status ('desconectado'\|'aguardando_qr'\|'conectado'), numeroConectado?, conectadoEm? }` (Evolution API multi-instância) |
 | `statusAssinatura` | Enum | Sim | `trial` \| `free` \| `pro` \| `pro_plus` \| `suspenso` |
 | `trialTerminaEm` | Date | Não | `createdAt + 14 dias` |
 | `optInHub` | Boolean | Sim | Default `false` (Fase 3) |

@@ -334,3 +334,56 @@ export async function addClienteNota(id: string, texto: string): Promise<{ clien
 export async function exportClientesLGPD(): Promise<unknown> {
   return request('/pro/clientes/export/lgpd', { method: 'GET' }, true);
 }
+
+export interface ProWhatsappStatusResponse {
+  conexao: {
+    provider: string;
+    configured: boolean;
+    instanceName: string;
+    status: 'desconectado' | 'aguardando_qr' | 'conectado';
+    numeroConectado?: string;
+    conectadoEm?: string;
+    fallbackAtivo: boolean;
+  };
+  ultimasMensagens: Array<{
+    _id: string;
+    destinoWhatsapp: string;
+    tipo: string;
+    provider: string;
+    conteudo: string;
+    status: 'pendente' | 'enviado' | 'falhou';
+    erro?: string;
+    createdAt: string;
+  }>;
+}
+
+export interface ProWhatsappConnectResponse {
+  instanceName: string;
+  status: 'desconectado' | 'aguardando_qr' | 'conectado';
+  qrCodeBase64?: string;
+  pairingCode?: string;
+  message: string;
+}
+
+export async function fetchProWhatsappStatus(): Promise<ProWhatsappStatusResponse> {
+  return request('/pro/whatsapp/status', { method: 'GET' }, true);
+}
+
+export async function connectProWhatsapp(pairingPhone?: string): Promise<ProWhatsappConnectResponse> {
+  return request(
+    '/pro/whatsapp/connect',
+    {
+      method: 'POST',
+      body: JSON.stringify(pairingPhone ? { pairingPhone } : {})
+    },
+    true
+  );
+}
+
+export async function disconnectProWhatsapp(): Promise<{ status: string; message: string }> {
+  return request('/pro/whatsapp/disconnect', { method: 'POST' }, true);
+}
+
+export async function sendProWhatsappTest(): Promise<{ success: boolean; provider: string; message: string }> {
+  return request('/pro/whatsapp/test', { method: 'POST' }, true);
+}

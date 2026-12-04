@@ -4,10 +4,10 @@
 
 ## 1. Posicionamento
 
-- **Marca oficial:** `Dondocca` (Agenda da Manicure) | Repo: `Dondoca`
-- **Proposta de valor:** Ferramenta individual com cara de profissional para manicures autônomas de bairro por **R$ 10/mês**, sem comissão sobre serviços.
+- **Marca oficial:** `Dondocca` | Repo: `Dondoca`
+- **Proposta de valor:** Ferramenta individual com cara de profissional para **pequenas empreendedoras autônomas de beleza e bem-estar** (9 categorias — ver `07-EXPANSAO-MULTI-CATEGORIAS.md`) por **R$ 10/mês**, sem comissão sobre serviços.
 - **O que NÃO é:** Marketplace de guerra de preços, app que a cliente final precisa baixar ou ERP complexo de salão.
-- **O que É:** Página própria com link e QR (`/m/:slug`), agenda anti-conflito, lembrete automático no WhatsApp e carteira de clientes isolada (LGPD).
+- **O que É:** Página própria com link e QR (`/m/:slug`), agenda anti-conflito (até 8h + buffer + domicílio + pré-triagem), sinal Pix direto, lembrete automático no WhatsApp (com suporte a WhatsApp próprio via Evolution API), área opcional da cliente (`/cliente` com PIN de 4 dígitos) e carteira de clientes isolada (LGPD).
 
 ## 2. Decisões Estratégicas Fechadas
 

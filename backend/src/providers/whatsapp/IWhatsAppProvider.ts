@@ -1,23 +1,26 @@
 import { env } from '../../config/env';
 
+export type WhatsAppProviderName = 'mock' | 'hybrid' | 'evolution' | 'meta_cloud';
+
 export interface SendMessageInput {
   profissionalId: string;
   to: string;
   text: string;
+  instanceName?: string;
   templateName?: string;
   templateParams?: string[];
 }
 
 export interface SendMessageResult {
   success: boolean;
-  provider: 'mock' | 'hybrid' | 'meta_cloud';
+  provider: WhatsAppProviderName;
   externalId?: string;
   custoEstimado: number;
   error?: string;
 }
 
 export interface IWhatsAppProvider {
-  readonly name: 'mock' | 'hybrid' | 'meta_cloud';
+  readonly name: WhatsAppProviderName;
   sendMessage(input: SendMessageInput): Promise<SendMessageResult>;
 }
 
@@ -173,9 +176,89 @@ export class MetaCloudApiProvider implements IWhatsAppProvider {
   }
 }
 
+export class EvolutionApiProvider implements IWhatsAppProvider {
+  readonly name = 'evolution' as const;
+
+  constructor(
+    private readonly baseUrl = env.EVOLUTION_API_URL,
+    private readonly apiKey = env.EVOLUTION_API_KEY
+  ) {}
+
+  async sendMessage(input: SendMessageInput): Promise<SendMessageResult> {
+    if (!this.baseUrl || !this.apiKey) {
+      return {
+        success: false,
+        provider: this.name,
+        custoEstimado: 0,
+        error: 'EVOLUTION_API_URL ou EVOLUTION_API_KEY não configurados.'
+      };
+    }
+
+    const instanceName = input.instanceName?.trim();
+    if (!instanceName) {
+      return {
+        success: false,
+        provider: this.name,
+        custoEstimado: 0,
+        error: 'WhatsApp da profissional ainda não conectado (instanceName ausente).'
+      };
+    }
+
+    try {
+      const cleanBase = this.baseUrl.replace(/\/+$/, '');
+      const url = `${cleanBase}/message/sendText/${encodeURIComponent(instanceName)}`;
+      const numberDigits = input.to.replace(/\D/g, '');
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: this.apiKey
+        },
+        body: JSON.stringify({
+          number: numberDigits,
+          text: input.text
+        })
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        key?: { id?: string };
+        message?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        return {
+          success: false,
+          provider: this.name,
+          custoEstimado: 0,
+          error: data.message || data.error || `HTTP ${response.status}`
+        };
+      }
+
+      return {
+        success: true,
+        provider: this.name,
+        externalId: data.key?.id || `evo_${Date.now()}`,
+        custoEstimado: 0
+      };
+    } catch (err) {
+      return {
+        success: false,
+        provider: this.name,
+        custoEstimado: 0,
+        error: err instanceof Error ? err.message : 'Erro de conexão com Evolution API.'
+      };
+    }
+  }
+}
+
 export function createWhatsAppProvider(): IWhatsAppProvider {
   if (env.WHATSAPP_PROVIDER === 'hybrid') {
     return new HybridWorkerProvider();
+  }
+  if (env.WHATSAPP_PROVIDER === 'evolution') {
+    return new EvolutionApiProvider();
   }
   if (env.WHATSAPP_PROVIDER === 'meta_cloud') {
     return new MetaCloudApiProvider();

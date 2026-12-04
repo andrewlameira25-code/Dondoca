@@ -115,6 +115,12 @@ export interface IProfissional extends Document {
     perguntasPreTriagem: string[];
     modoAusenteAte?: Date;
   };
+  whatsappConexao?: {
+    instanceName?: string;
+    status: 'desconectado' | 'aguardando_qr' | 'conectado';
+    numeroConectado?: string;
+    conectadoEm?: Date;
+  };
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
   trialTerminaEm?: Date;
   onboardingConcluido: boolean;
@@ -226,6 +232,16 @@ const ProfissionalSchema = new Schema<IProfissional>(
       chavePix: { type: String, trim: true, maxlength: 140, default: '' },
       perguntasPreTriagem: { type: [String], default: [] },
       modoAusenteAte: { type: Date }
+    },
+    whatsappConexao: {
+      instanceName: { type: String, trim: true },
+      status: {
+        type: String,
+        enum: ['desconectado', 'aguardando_qr', 'conectado'],
+        default: 'desconectado'
+      },
+      numeroConectado: { type: String, trim: true },
+      conectadoEm: { type: Date }
     },
     statusAssinatura: {
       type: String,

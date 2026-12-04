@@ -41,11 +41,12 @@ AgendamentoService / CronWorker
             ▼
     IWhatsAppProvider (interface)
       ├── MockWhatsAppProvider      (DEV / Testes locais — loga e persiste em MensagemLog)
-      ├── HybridWorkerProvider      (BETA — reaproveita whatsapp-worker.js do G4 com clientId dedicada)
-      └── MetaCloudApiProvider      (ESCALA — Meta WhatsApp Cloud API oficial, templates utilitários)
+      ├── HybridWorkerProvider      (BETA central — worker HTTP dedicado)
+      ├── EvolutionApiProvider      (BETA/ESCALA multi-instância — 1 WhatsApp por empreendedora via Baileys, ver docs/10)
+      └── MetaCloudApiProvider      (ESCALA oficial — Meta WhatsApp Cloud API, templates utilitários)
 ```
 
-A seleção do provedor é feita exclusivamente pela variável de ambiente `WHATSAPP_PROVIDER` (`mock` | `hybrid` | `meta_cloud`), sem alterar regras de negócio.
+A seleção do provedor é feita exclusivamente pela variável de ambiente `WHATSAPP_PROVIDER` (`mock` | `hybrid` | `evolution` | `meta_cloud`), sem alterar regras de negócio.
 
 ## 4. Fluxo Anti-Conflito de Horários
 

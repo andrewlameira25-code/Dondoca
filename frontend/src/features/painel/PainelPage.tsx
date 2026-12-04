@@ -297,6 +297,15 @@ export function PainelPage() {
           </nav>
 
           <div className="flex items-center gap-1.5">
+            <Link
+              to="/painel/whatsapp"
+              aria-label="Conectar meu WhatsApp"
+              title="Meu WhatsApp (lembretes automáticos)"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-xs font-semibold text-[#1F1918] hover:bg-[#FAF7F4]"
+            >
+              <MessageCircle className="h-4 w-4 text-[#177245]" aria-hidden="true" />
+              <span className="hidden sm:inline">Meu Zap</span>
+            </Link>
             <a
               href={getSupportWhatsappUrl('duvida_pro', pro.whatsapp)}
               target="_blank"

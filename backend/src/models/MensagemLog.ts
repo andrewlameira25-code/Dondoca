@@ -7,14 +7,15 @@ export type TipoMensagem =
   | 'expiracao_slot'
   | 'aviso_atraso'
   | 'trial'
-  | 'avaliacao';
+  | 'avaliacao'
+  | 'teste';
 
 export interface IMensagemLog extends Document {
   profissionalId: Types.ObjectId;
   agendamentoId?: Types.ObjectId;
   destinoWhatsapp: string;
   tipo: TipoMensagem;
-  provider: 'mock' | 'hybrid' | 'meta_cloud';
+  provider: 'mock' | 'hybrid' | 'evolution' | 'meta_cloud';
   conteudo: string;
   status: 'pendente' | 'enviado' | 'falhou';
   externalId?: string;
@@ -47,13 +48,14 @@ const MensagemLogSchema = new Schema<IMensagemLog>(
         'expiracao_slot',
         'aviso_atraso',
         'trial',
-        'avaliacao'
+        'avaliacao',
+        'teste'
       ],
       required: true
     },
     provider: {
       type: String,
-      enum: ['mock', 'hybrid', 'meta_cloud'],
+      enum: ['mock', 'hybrid', 'evolution', 'meta_cloud'],
       required: true
     },
     conteudo: { type: String, required: true },

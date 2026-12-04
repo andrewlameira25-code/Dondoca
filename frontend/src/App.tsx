@@ -18,6 +18,9 @@ const SalesPageBuilder = lazy(() =>
 const ShareKitPage = lazy(() =>
   import('./pages/ShareKitPage').then((m) => ({ default: m.ShareKitPage }))
 );
+const WhatsappConexaoPage = lazy(() =>
+  import('./features/painel/WhatsappConexaoPage').then((m) => ({ default: m.WhatsappConexaoPage }))
+);
 const ClienteAreaPage = lazy(() =>
   import('./features/cliente/ClienteAreaPage').then((m) => ({ default: m.ClienteAreaPage }))
 );
@@ -44,6 +47,7 @@ export function App() {
         <Route path="/painel" element={<DashboardPage />} />
         <Route path="/painel/pagina" element={<SalesPageBuilder />} />
         <Route path="/painel/divulgar" element={<ShareKitPage />} />
+        <Route path="/painel/whatsapp" element={<WhatsappConexaoPage />} />
         <Route path="/cliente" element={<ClienteAreaPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/m/:slug" element={<PublicProfilePage />} />

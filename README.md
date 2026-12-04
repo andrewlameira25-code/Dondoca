@@ -1,10 +1,10 @@
-# Dondocca — Agenda da Manicure (SaaS Multi-Inquilino)
+# Dondocca — Agenda para Empreendedoras Autônomas (SaaS Multi-Inquilino)
 
-> "Cada manicure do bairro com sua própria página, sua própria agenda e seu WhatsApp lembrando a cliente sozinha. Por R$ 10 por mês."
+> "Cada empreendedora do bairro com sua própria página, sua própria agenda, sinal Pix direto e WhatsApp lembrando a cliente sozinho. Por R$ 10 por mês."
 
 ## Visão Geral
 
-**Dondocca (Agenda da Manicure)** é um SaaS multi-inquilino *mobile-first* (PWA) focado em manicures autônomas de bairro. O sistema oferece página pública própria (`/m/:slug`), agendamento sem login para clientes finais, automação de confirmação/lembretes via WhatsApp e carteira de clientes isolada por profissional.
+**Dondocca** é um SaaS multi-inquilino *mobile-first* (PWA) focado em pequenas empreendedoras autônomas de beleza e bem-estar (**9 categorias:** Manicure, Cabelo, Trancista, Estética, Massoterapia, Sobrancelha & Cílios, Maquiagem, Depilação e Outros). O sistema oferece página pública própria (`/m/:slug`), agendamento sem login para clientes finais, área opcional da cliente (`/cliente` com PIN de 4 dígitos), sinal Pix direto (zero comissão), automação de confirmação/lembretes via WhatsApp (inclusive **WhatsApp próprio por profissional via Evolution API / Baileys**) e carteira de clientes isolada por profissional.
 
 ## Estrutura do Repositório
 
@@ -15,7 +15,13 @@ Dondoca/
 │   ├── 02-ARQUITETURA-E-STACK.md
 │   ├── 03-MODELO-DE-DADOS.md
 │   ├── 04-API-E-CONTRATOS.md
-│   └── 05-ROADMAP-E-ENTREGAS.md
+│   ├── 05-ROADMAP-E-ENTREGAS.md
+│   ├── 06-DEPLOY-BETA.md
+│   ├── 07-EXPANSAO-MULTI-CATEGORIAS.md
+│   ├── 08-AREA-DO-CLIENTE.md
+│   ├── 09-PAINEL-ADMIN.md
+│   └── 10-WHATSAPP-EVOLUTION-MULTI-INSTANCIA.md
+├── infra/evolution/       # Docker Compose pronto da Evolution API v2 (Baileys)
 ├── backend/               # API Node.js + Express + TypeScript + Mongoose
 └── frontend/              # PWA React 18 + Vite 5 + TypeScript + Tailwind CSS
 ```
@@ -49,4 +55,4 @@ npm run dev
 
 ## Documentação Completa
 
-Consulte a pasta [`docs/`](./docs/01-VISAO-E-REQUISITOS.md) para requisitos, decisões arquiteturais, modelagem Mongoose, contratos de API e status das entregas.
+Consulte a pasta [`docs/`](./docs/01-VISAO-E-REQUISITOS.md) para requisitos, decisões arquiteturais, modelagem Mongoose, contratos de API, guia de deploy Beta e setup da Evolution API multi-instância.

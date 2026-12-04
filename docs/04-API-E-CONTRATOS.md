@@ -46,6 +46,10 @@ Formato: JSON (`Content-Type: application/json`)
 | `GET` | `/pro/clientes/export/lgpd` | JWT | Exporta toda a carteira do inquilino em JSON (RF25). |
 | `GET` | `/pro/financeiro/hoje` | JWT | Caixa do dia (total concluído por forma de pagamento). |
 | `GET` | `/pro/mensagens` | JWT | Histórico de disparos de WhatsApp (`MensagemLog`) do inquilino. |
+| `GET` | `/pro/whatsapp/status` | JWT | Status da instância própria (`dondocca_<tenantId>`) na Evolution API + últimos 10 logs. |
+| `POST` | `/pro/whatsapp/connect` | JWT | Cria/conecta instância Evolution API e retorna QR Code (base64) e/ou código de 8 dígitos. |
+| `POST` | `/pro/whatsapp/disconnect` | JWT | Faz logout da instância própria na Evolution API. |
+| `POST` | `/pro/whatsapp/test` | JWT | Envia mensagem de teste para o WhatsApp da própria profissional. |
 
 ## 5. Área da Cliente (`/api/client/*` — PIN 4 dígitos)
 

@@ -13,6 +13,9 @@ import { publicRouter } from './routes/public.routes';
 export function createApp() {
   const app = express();
 
+  // Confia no 1º salto do proxy reverso (Render) para express-rate-limit identificar o IP real
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(
     cors({

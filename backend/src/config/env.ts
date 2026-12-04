@@ -19,7 +19,12 @@ const envSchema = z.object({
   META_WA_PHONE_ID: z.string().optional().default(''),
   VAPID_PUBLIC_KEY: z.string().optional().default(''),
   VAPID_PRIVATE_KEY: z.string().optional().default(''),
-  VAPID_SUBJECT: z.string().optional().default('mailto:suporte@dondocca.com.br')
+  VAPID_SUBJECT: z.string().optional().default('mailto:suporte@dondocca.com.br'),
+  INFINITEPAY_HANDLE: z.string().optional().default(''),
+  INFINITEPAY_API_KEY: z.string().optional().default(''),
+  ASSINATURA_PRECO_CENTAVOS: z.coerce.number().int().min(100).default(1000),
+  APP_PUBLIC_URL: z.string().default('https://dondocca.vercel.app'),
+  API_PUBLIC_URL: z.string().default('https://dondoca.onrender.com')
 });
 
 const parsed = envSchema.safeParse(process.env);

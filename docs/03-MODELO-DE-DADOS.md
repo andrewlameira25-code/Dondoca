@@ -128,3 +128,13 @@ Acesso opcional da cliente final à Área da Cliente (`/cliente`) com PIN numér
 - `userAgent` (`string`, opcional)
 - `createdAt`, `updatedAt`
 - **Higienização automática:** assinaturas expiradas (`404` / `410`) são removidas automaticamente pelo `push.service.ts`.
+
+
+## 7. Coleção `assinatura_pagamentos` (InfinitePay Checkout)
+- `profissionalId` (`ObjectId`, ref `Profissional`, indexado)
+- `orderNsu` (`string`, único): identificador único do pedido (`dondocca-<shortId>-<ts>-<rand>`)
+- `valorCentavos` (`number`, padrão `1000`)
+- `diasAcesso` (`number`, padrão `30`)
+- `status`: `'pendente' | 'pago' | 'expirado'`
+- `checkoutUrl`, `slug`, `transactionNsu`, `receiptUrl`, `captureMethod`, `pagoEm`
+- Campo adicionado em `profissionais`: `assinaturaValidaAte` (`Date`, opcional) para controle dos 30 dias ativos.

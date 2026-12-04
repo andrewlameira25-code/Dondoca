@@ -393,3 +393,49 @@ export async function disconnectProWhatsapp(): Promise<{ status: string; message
 export async function sendProWhatsappTest(): Promise<{ success: boolean; provider: string; message: string }> {
   return request('/pro/whatsapp/test', { method: 'POST' }, true);
 }
+
+
+export interface ProSubscriptionStatusResponse {
+  infinitePayEnabled: boolean;
+  precoCentavos: number;
+  statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
+  trialTerminaEm?: string;
+  assinaturaValidaAte?: string;
+  pagamentos: Array<{
+    orderNsu: string;
+    valorCentavos: number;
+    diasAcesso: number;
+    status: 'pendente' | 'pago' | 'expirado';
+    pagoEm?: string;
+    createdAt: string;
+  }>;
+}
+
+export async function fetchProSubscriptionStatus(): Promise<ProSubscriptionStatusResponse> {
+  return request('/pro/assinatura/status', { method: 'GET' }, true);
+}
+
+export async function createProSubscriptionCheckout(): Promise<{
+  checkoutUrl: string;
+  orderNsu: string;
+  valorCentavos: number;
+}> {
+  return request('/pro/assinatura/checkout', { method: 'POST' }, true);
+}
+
+export async function verifyProSubscriptionPayment(payload?: {
+  orderNsu?: string;
+  transactionNsu?: string;
+  slug?: string;
+}): Promise<{
+  confirmed: boolean;
+  alreadyPaid?: boolean;
+  assinaturaValidaAte?: string;
+  message?: string;
+}> {
+  return request(
+    '/pro/assinatura/verificar',
+    { method: 'POST', body: JSON.stringify(payload || {}) },
+    true
+  );
+}

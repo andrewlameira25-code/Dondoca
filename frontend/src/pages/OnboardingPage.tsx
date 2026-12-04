@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  HelpCircle,
   LogOut,
   Plus,
   QrCode,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GuidedTour, TourStep } from '../components/GuidedTour';
 import {
   CATEGORIAS_CATALOGO,
   CATEGORIAS_LISTA,
@@ -65,9 +67,34 @@ function slugPreview(raw: string): string {
   );
 }
 
+const ONBOARDING_TOUR_STEPS: TourStep[] = [
+  {
+    target: '[data-tour="onboarding-steps"]',
+    title: 'Configure sua página em 4 passos rápidos',
+    description:
+      'Você pode navegar entre os 4 passos acima a qualquer momento: Serviços, Horários, Visual/Pix e Publicação do seu link.'
+  },
+  {
+    title: 'Passo 1: Área, Serviços e Sinal Pix',
+    description:
+      'Escolha sua área de atuação, cadastre seus serviços com duração (até 8h) e defina um Sinal Pix opcional para evitar faltas.'
+  },
+  {
+    title: 'Passo 2 e 3: Horários, Cancelamento e Chave Pix',
+    description:
+      'Defina seus horários, o intervalo entre clientes, o prazo mínimo de cancelamento (2h a 24h) e sua Chave Pix direta.'
+  },
+  {
+    title: 'Passo 4: Link pronto para divulgar!',
+    description:
+      'Ao finalizar, seu link /m/seu-nome já fica no ar para receber agendamentos 24h por dia e abrir o Painel "Hoje".'
+  }
+];
+
 export function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [tourOpen, setTourOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -297,21 +324,35 @@ export function OnboardingPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              clearToken();
-              navigate('/entrar');
-            }}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] px-2.5 py-1.5 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4]"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sair
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              aria-label="Abrir tour guiado"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] px-2.5 py-1.5 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> Tour
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearToken();
+                navigate('/entrar');
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] px-2.5 py-1.5 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4]"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sair
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-xl space-y-5 px-4 pt-6">
-        <nav aria-label="Passos de configuração" className="grid grid-cols-4 gap-2">
+        <nav
+          data-tour="onboarding-steps"
+          aria-label="Passos de configuração"
+          className="grid grid-cols-4 gap-2"
+        >
           {PASSOS.map((p) => {
             const ativo = step === p.num;
             const concluido = step > p.num;
@@ -999,6 +1040,13 @@ export function OnboardingPage() {
           </section>
         )}
       </main>
+
+      <GuidedTour
+        tourKey="dondocca_tour_onboarding_v1"
+        steps={ONBOARDING_TOUR_STEPS}
+        forceOpen={tourOpen}
+        onFinish={() => setTourOpen(false)}
+      />
     </div>
   );
 }

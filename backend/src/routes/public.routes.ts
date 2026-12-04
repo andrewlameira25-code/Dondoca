@@ -9,6 +9,7 @@ import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
 import { getDefaultPaginaConfig, ProfissionalModel } from '../models/Profissional';
+import { confirmSubscriptionPayment } from '../services/infinitepay.service';
 import { isPushConfigured, sendPushToPro } from '../services/push.service';
 import {
   calculateAvailableSlots,
@@ -648,6 +649,43 @@ publicRouter.post('/agendamentos/:token/cancelar', async (req, res, next) => {
       status: agendamento.status,
       message: 'Agendamento cancelado e horário liberado na agenda.'
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Webhook oficial InfinitePay Checkout (usa /payment_check server-to-server para validar)
+publicRouter.post('/webhooks/infinitepay', async (req, res, next) => {
+  try {
+    const body = (req.body || {}) as {
+      order_nsu?: string;
+      transaction_nsu?: string;
+      invoice_slug?: string;
+      slug?: string;
+      receipt_url?: string;
+      capture_method?: string;
+    };
+
+    const orderNsu = typeof body.order_nsu === 'string' ? body.order_nsu.trim() : '';
+    if (!orderNsu) {
+      res.status(400).json({ error: 'MISSING_ORDER_NSU' });
+      return;
+    }
+
+    const result = await confirmSubscriptionPayment({
+      orderNsu,
+      transactionNsu: typeof body.transaction_nsu === 'string' ? body.transaction_nsu : undefined,
+      slug:
+        typeof body.invoice_slug === 'string'
+          ? body.invoice_slug
+          : typeof body.slug === 'string'
+            ? body.slug
+            : undefined,
+      receiptUrl: typeof body.receipt_url === 'string' ? body.receipt_url : undefined,
+      captureMethod: typeof body.capture_method === 'string' ? body.capture_method : undefined
+    });
+
+    res.status(200).json({ received: true, confirmed: result.confirmed });
   } catch (err) {
     next(err);
   }

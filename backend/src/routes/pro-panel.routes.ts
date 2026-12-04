@@ -1,11 +1,18 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { env } from '../config/env';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import { AgendamentoModel } from '../models/Agendamento';
+import { AssinaturaPagamentoModel } from '../models/AssinaturaPagamento';
 import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ProfissionalModel } from '../models/Profissional';
+import {
+  confirmSubscriptionPayment,
+  createInfinitePaySubscriptionCheckout,
+  isInfinitePayConfigured
+} from '../services/infinitepay.service';
 import { getBelemDayBounds, parseBelemDateTime } from '../services/slots.service';
 import { savePushSubscription, sendPushToClient } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
@@ -518,7 +525,8 @@ const pushSubSchema = z.object({
 
 proPanelRouter.post('/push/subscribe', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const parsed = pushSubSchema.safeParse(req.body);
+    const rawSub = req.body?.subscription ?? req.body;
+    const parsed = pushSubSchema.safeParse(rawSub);
     if (!parsed.success) {
       res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Inscrição push inválida.' });
       return;
@@ -533,6 +541,118 @@ proPanelRouter.post('/push/subscribe', async (req: AuthenticatedRequest, res, ne
     });
 
     res.status(201).json({ subscribed: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 7. Assinatura InfinitePay (Status, Checkout e Verificação server-to-server)
+proPanelRouter.get('/assinatura/status', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const [pro, pagamentos] = await Promise.all([
+      ProfissionalModel.findById(req.tenantId)
+        .select('statusAssinatura trialTerminaEm assinaturaValidaAte')
+        .lean(),
+      AssinaturaPagamentoModel.find({ profissionalId: req.tenantId })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean()
+    ]);
+
+    if (!pro) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Profissional não encontrada.' });
+      return;
+    }
+
+    res.json({
+      infinitePayEnabled: isInfinitePayConfigured(),
+      precoCentavos: env.ASSINATURA_PRECO_CENTAVOS,
+      statusAssinatura: pro.statusAssinatura,
+      trialTerminaEm: pro.trialTerminaEm,
+      assinaturaValidaAte: pro.assinaturaValidaAte,
+      pagamentos: pagamentos.map((p) => ({
+        orderNsu: p.orderNsu,
+        valorCentavos: p.valorCentavos,
+        diasAcesso: p.diasAcesso,
+        status: p.status,
+        pagoEm: p.pagoEm,
+        createdAt: p.createdAt
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+proPanelRouter.post('/assinatura/checkout', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    if (!isInfinitePayConfigured()) {
+      res.status(503).json({
+        error: 'INFINITEPAY_NOT_CONFIGURED',
+        message: 'Pagamento online InfinitePay ainda não configurado pelo administrador.'
+      });
+      return;
+    }
+
+    const pro = await ProfissionalModel.findById(req.tenantId)
+      .select('nome nomeFantasia whatsapp')
+      .lean();
+    if (!pro) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Profissional não encontrada.' });
+      return;
+    }
+
+    const checkout = await createInfinitePaySubscriptionCheckout({
+      profissionalId: String(req.tenantId),
+      nome: pro.nome || pro.nomeFantasia,
+      whatsapp: pro.whatsapp
+    });
+
+    res.status(201).json(checkout);
+  } catch (err) {
+    next(err);
+  }
+});
+
+proPanelRouter.post('/assinatura/verificar', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const orderNsuParam = typeof req.body?.orderNsu === 'string' ? req.body.orderNsu.trim() : '';
+    const transactionNsu =
+      typeof req.body?.transactionNsu === 'string' ? req.body.transactionNsu.trim() : undefined;
+    const slug = typeof req.body?.slug === 'string' ? req.body.slug.trim() : undefined;
+
+    let targetOrderNsu = orderNsuParam;
+    if (!targetOrderNsu) {
+      const lastPending = await AssinaturaPagamentoModel.findOne({
+        profissionalId: req.tenantId,
+        status: 'pendente'
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+      if (!lastPending) {
+        res.json({ confirmed: false, message: 'Nenhum pagamento pendente encontrado.' });
+        return;
+      }
+      targetOrderNsu = lastPending.orderNsu;
+    } else {
+      // Garantir isolamento multi-tenant: orderNsu pertence à profissional autenticada
+      const owns = await AssinaturaPagamentoModel.exists({
+        profissionalId: req.tenantId,
+        orderNsu: targetOrderNsu
+      });
+      if (!owns) {
+        res.status(404).json({ error: 'NOT_FOUND', message: 'Pedido de assinatura não encontrado.' });
+        return;
+      }
+    }
+
+    const result = await confirmSubscriptionPayment({
+      orderNsu: targetOrderNsu,
+      transactionNsu,
+      slug
+    });
+
+    res.json(result);
   } catch (err) {
     next(err);
   }

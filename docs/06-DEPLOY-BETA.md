@@ -72,3 +72,12 @@ Configure no **Render** (Environment Variables do serviço `dondoca`):
 - `VAPID_PUBLIC_KEY` = Public Key gerada
 - `VAPID_PRIVATE_KEY` = Private Key gerada
 - `VAPID_SUBJECT` = `mailto:suporte@dondocca.app` (ou e-mail administrativo)
+
+
+## 6. Cobrança de Assinatura via InfinitePay (Opcional / Recomendado)
+No **Render** (Environment Variables do serviço `dondoca`), adicione:
+- `INFINITEPAY_HANDLE` = sua InfiniteTag (sem `@`)
+- `INFINITEPAY_API_KEY` = *(opcional, apenas se utilizar recursos avançados com `X-Api-Key`)*
+- `ASSINATURA_PRECO_CENTAVOS` = `1000` *(R$ 10,00)*
+- `APP_PUBLIC_URL` = `https://dondocca.vercel.app`
+- `API_PUBLIC_URL` = `https://dondoca.onrender.com`

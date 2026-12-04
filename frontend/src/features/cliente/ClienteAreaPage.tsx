@@ -3,6 +3,7 @@ import {
   Clock,
   ExternalLink,
   Headphones,
+  HelpCircle,
   History,
   LogOut,
   MapPin,
@@ -26,6 +27,7 @@ import {
   registerClientAccount,
   saveClientSession
 } from '../../lib/clientApi';
+import { GuidedTour, TourStep } from '../../components/GuidedTour';
 import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import '../landing/landing.css';
@@ -54,8 +56,35 @@ function formatCurrency(val: number): string {
   return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+const CLIENTE_TOUR_STEPS: TourStep[] = [
+  {
+    title: 'Bem-vinda à sua Área de Horários!',
+    description:
+      'Aqui ficam todos os seus agendamentos com qualquer profissional Dondocca, usando apenas seu WhatsApp e sua senha de 4 números.'
+  },
+  {
+    target: '[data-tour="cliente-notif"]',
+    title: 'Ative os avisos no seu celular',
+    description:
+      'Ligue as notificações para receber alerta na tela quando seu horário for confirmado, seu sinal Pix aprovado e 2h antes do atendimento.'
+  },
+  {
+    target: '[data-tour="cliente-abas"]',
+    title: 'Próximos, Meus Espaços e Histórico',
+    description:
+      'Em "Próximos" você acompanha ou cancela horários. Em "Meus Espaços" você reagenda em 1 toque com suas profissionais favoritas.'
+  },
+  {
+    target: '[data-tour="cliente-suporte"]',
+    title: 'Precisou de ajuda?',
+    description:
+      'Toque em "Suporte" a qualquer momento para falar com nosso atendimento oficial no WhatsApp.'
+  }
+];
+
 export function ClienteAreaPage() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [tourOpen, setTourOpen] = useState(false);
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [pin, setPin] = useState('');
@@ -276,8 +305,17 @@ export function ClienteAreaPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              aria-label="Abrir tour guiado"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#635652] hover:bg-[#FAF7F4]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> Tour
+            </button>
             <a
               href={getSupportWhatsappUrl('duvida_cliente', cliente.whatsapp)}
+              data-tour="cliente-suporte"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] px-2.5 py-1.5 text-xs font-semibold text-[#177245]"
@@ -301,10 +339,12 @@ export function ClienteAreaPage() {
       </header>
 
       <main className="mx-auto max-w-2xl space-y-5 px-4 pt-5">
-        <NotificationPromptBanner role="client" />
+        <div data-tour="cliente-notif">
+          <NotificationPromptBanner role="client" />
+        </div>
 
         {/* Abas */}
-        <div className="grid grid-cols-3 gap-2">
+        <div data-tour="cliente-abas" className="grid grid-cols-3 gap-2">
           {(
             [
               { id: 'proximos', label: `Próximos (${proximos.length})`, icon: Calendar },
@@ -496,6 +536,13 @@ export function ClienteAreaPage() {
           </section>
         )}
       </main>
+
+      <GuidedTour
+        tourKey="dondocca_tour_cliente_v1"
+        steps={CLIENTE_TOUR_STEPS}
+        forceOpen={tourOpen}
+        onFinish={() => setTourOpen(false)}
+      />
     </div>
   );
 }

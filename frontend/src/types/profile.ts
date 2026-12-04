@@ -108,6 +108,7 @@ export interface Profissional {
   horariosFuncionamento: HorariosFuncionamento;
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
   trialTerminaEm?: string;
+  assinaturaValidaAte?: string;
   onboardingConcluido: boolean;
   seloVerificado: boolean;
   notaMedia: number;

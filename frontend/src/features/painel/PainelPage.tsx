@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Headphones,
+  HelpCircle,
   LogOut,
   MessageCircle,
   Plus,
@@ -40,9 +41,11 @@ import {
   updateProBookingStatus
 } from '../../lib/api';
 import { Profissional } from '../../types/profile';
+import { GuidedTour, TourStep } from '../../components/GuidedTour';
 import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
 import { getSupportWhatsappUrl } from '../../lib/support';
 import '../landing/landing.css';
+import { AssinaturaBanner } from './AssinaturaBanner';
 import { BloqueiosView } from './BloqueiosView';
 import { CaixaDoDiaCard } from './CaixaDoDiaCard';
 import { CarteiraClientesView } from './CarteiraClientesView';
@@ -105,11 +108,45 @@ function PainelSkeleton() {
   );
 }
 
+const PAINEL_TOUR_STEPS: TourStep[] = [
+  {
+    target: '[data-tour="painel-link"]',
+    title: '1. Seu link de agendamento',
+    description:
+      'Copie seu link aqui e coloque na bio do Instagram e nos Status do WhatsApp. Suas clientes escolhem o horário sozinhas!'
+  },
+  {
+    target: '[data-tour="painel-zap"]',
+    title: '2. Conecte seu WhatsApp',
+    description:
+      'Toque em "Meu Zap" para escanear o QR Code e enviar confirmações e lembretes 2h antes direto do seu próprio número.'
+  },
+  {
+    target: '[data-tour="painel-caixa"]',
+    title: '3. Caixa do Dia em tempo real',
+    description:
+      'Ao concluir cada atendimento, marque Pix, dinheiro ou cartão em 1 toque e acompanhe quanto já entrou no dia.'
+  },
+  {
+    target: '[data-tour="painel-encaixe"]',
+    title: '4. Encaixe Manual rápido',
+    description:
+      'Cliente pediu horário pelo WhatsApp ou no balcão? Use o botão "+ Encaixe" para lançar na fila em segundos.'
+  },
+  {
+    target: '[data-tour="painel-crescimento"]',
+    title: '5. Página de Vendas & Kit QR Code',
+    description:
+      'Personalize suas fotos, capa e cores em "Melhorar página" e baixe sua placa de QR Code pro espelho e cartão pros Status.'
+  }
+];
+
 export function PainelPage() {
   const navigate = useNavigate();
   const [aba, setAba] = useState<AbaPainel>('hoje');
   const [pro, setPro] = useState<Profissional | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
 
   const ontemYMD = useMemo(() => getBelemYMD(-1), []);
   const hojeYMD = useMemo(() => getBelemYMD(0), []);
@@ -252,7 +289,7 @@ export function PainelPage() {
                 </span>
               )}
             </div>
-            <div className="mt-0.5 flex items-center gap-3 text-xs text-[#635652]">
+            <div data-tour="painel-link" className="mt-0.5 flex items-center gap-3 text-xs text-[#635652]">
               <button
                 type="button"
                 onClick={() => {
@@ -300,6 +337,7 @@ export function PainelPage() {
           <div className="flex items-center gap-1.5">
             <Link
               to="/painel/whatsapp"
+              data-tour="painel-zap"
               aria-label="Conectar meu WhatsApp"
               title="Meu WhatsApp (lembretes automáticos)"
               className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-xs font-semibold text-[#1F1918] hover:bg-[#FAF7F4]"
@@ -307,6 +345,16 @@ export function PainelPage() {
               <MessageCircle className="h-4 w-4 text-[#177245]" aria-hidden="true" />
               <span className="hidden sm:inline">Meu Zap</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              aria-label="Abrir tour guiado"
+              title="Tour guiado"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-xs font-semibold text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918]"
+            >
+              <HelpCircle className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden md:inline">Tour</span>
+            </button>
             <a
               href={getSupportWhatsappUrl('duvida_pro', pro.whatsapp)}
               target="_blank"
@@ -344,6 +392,13 @@ export function PainelPage() {
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6">
         <NotificationPromptBanner role="pro" />
+        <AssinaturaBanner
+          onStatusUpdated={() => {
+            fetchMyProfile()
+              .then(({ profissional }) => setPro(profissional))
+              .catch(() => undefined);
+          }}
+        />
 
         {/* Toast de feedback */}
         {toast && (
@@ -371,7 +426,9 @@ export function PainelPage() {
           <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
             {/* Coluna Esquerda: Caixa + Próxima Cliente + Ferramentas de Venda */}
             <div className="space-y-4 lg:col-span-5">
-              <CaixaDoDiaCard caixa={caixa} />
+              <div data-tour="painel-caixa">
+                <CaixaDoDiaCard caixa={caixa} />
+              </div>
 
               {/* Card Próxima Cliente */}
               {proximaCliente && (
@@ -413,7 +470,7 @@ export function PainelPage() {
               )}
 
               {/* Atalhos de crescimento */}
-              <div className="grid grid-cols-2 gap-3">
+              <div data-tour="painel-crescimento" className="grid grid-cols-2 gap-3">
                 <Link
                   to="/painel/pagina"
                   className="dondoca-card-editorial flex flex-col justify-between gap-2 p-4 transition hover:border-[#B81D4E]"
@@ -475,6 +532,7 @@ export function PainelPage() {
 
                 <button
                   type="button"
+                  data-tour="painel-encaixe"
                   onClick={() => setShowEncaixeModal(true)}
                   className="dondoca-cta-primario inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
                 >
@@ -761,6 +819,13 @@ export function PainelPage() {
           ))}
         </div>
       </nav>
+
+      <GuidedTour
+        tourKey="dondocca_tour_painel_v1"
+        steps={PAINEL_TOUR_STEPS}
+        forceOpen={tourOpen}
+        onFinish={() => setTourOpen(false)}
+      />
     </div>
   );
 }

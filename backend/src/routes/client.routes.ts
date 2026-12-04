@@ -313,7 +313,8 @@ clientRouter.post(
   requireClientAuth,
   async (req: ClientAuthenticatedRequest, res, next) => {
     try {
-      const parsed = clientPushSchema.safeParse(req.body);
+      const rawSub = req.body?.subscription ?? req.body;
+      const parsed = clientPushSchema.safeParse(rawSub);
       if (!parsed.success) {
         res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Inscrição push inválida.' });
         return;

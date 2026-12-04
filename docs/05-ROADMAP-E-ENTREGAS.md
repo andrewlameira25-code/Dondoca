@@ -1,0 +1,56 @@
+# 05 — Roadmap e Controle de Entregas
+
+> Documento vivo atualizado a cada entrega (commit + push).
+
+## Legenda
+- `[x]` Concluído e versionado
+- `[/]` Em andamento
+- `[ ]` Pendente
+
+---
+
+## Fase 1 — MVP
+
+### Entrega 0 — Fundação, Documentação e Scaffolding
+- [x] Inicialização do repositório `Dondoca.git` (`main`)
+- [x] Documentação completa em `docs/` (`01` a `05`)
+- [x] Scaffolding `backend/` (Express + TS + Mongoose + Zod + `IWhatsAppProvider` + `/api/health`)
+- [x] Scaffolding `frontend/` (React 18 + Vite 5 + TS + Tailwind + PWA manifest)
+- [x] Build verificado + Commit & Push inicial
+
+### Entrega 1 — Cadastro, Onboarding e Página Pública (`/m/:slug`)
+- [ ] Model `Profissional` + Auth JWT (`/auth/register`, `/auth/login`, `/pro/me`)
+- [ ] Wizard de onboarding em 4 telas no frontend (serviços, horários, perfil, slug)
+- [ ] Página pública `/m/:slug` mobile-first otimizada para 3G
+
+### Entrega 2 — Motor de Agendamento e Anti-Conflito
+- [ ] Models `Cliente`, `Agendamento`, `BloqueioAgenda`
+- [ ] Serviço de cálculo de slots livres (`America/Belem`)
+- [ ] Agendamento público sem login + consentimento LGPD + trava anti-conflito (`409`)
+- [ ] Tela pública de confirmação/cancelamento via `tokenConfirmacao`
+- [ ] Testes automatizados (Vitest): isolamento multi-inquilino + anti-conflito
+
+### Entrega 3 — WhatsApp (`IWhatsAppProvider`) e Workers (`America/Belem`)
+- [ ] Model `MensagemLog`
+- [ ] Provedores `mock`, `hybrid` (base G4) e estrutura `meta_cloud`
+- [ ] Cron de expiração de pendentes (2h / 1h para reincidente de faltas)
+- [ ] Cron de lembretes 2h antes (e 24h opcional) + régua de Trial 14 dias
+
+### Entrega 4 — Painel "Hoje", Carteira de Clientes e Caixa do Dia
+- [ ] Tela "Hoje" mobile-first (confirmar, concluir + pagamento, marcar falta)
+- [ ] Gestão de bloqueios manuais
+- [ ] Ficha da cliente (notas, contador de faltas, histórico) + exportação LGPD
+- [ ] Resumo de caixa do dia
+
+---
+
+## Fase 2 — Diferenciação (Pós-Beta)
+- [ ] 6 paletas de tema + foto de capa + portfólio (12 fotos)
+- [ ] QR Code em PDF/PNG + cartão digital para status do WhatsApp
+- [ ] Avaliações 1–5 estrelas com filtro automático + denúncia
+- [ ] Lista de espera + aviso de atraso em massa + modo férias
+- [ ] Clientes sumidas (45+ dias) + resumo mensal + InfinitePay recorrente
+
+## Fase 3 — Bairro como Rede (Após 20 manicures ativas)
+- [ ] Hub do bairro (`/coqueiro`) opt-in com badge de disponibilidade real
+- [ ] Ranking mensal por avaliações + campanhas coletivas + Plano Pro+ (R$ 19,90)

@@ -1,0 +1,98 @@
+# 03 — Modelo de Dados (MongoDB / Mongoose)
+
+> Todos os documentos operacionais carregam `profissionalId` indexado para isolamento multi-inquilino e performance de consulta.
+
+## 1. `Profissional` (`profissionais`)
+
+Representa a manicure (inquilino/tenant).
+
+| Campo | Tipo | Obrigatório | Detalhes |
+|---|---|---|---|
+| `nome` | String | Sim | Nome completo |
+| `nomeFantasia` | String | Sim | Ex.: "Ana Unhas" |
+| `slug` | String | Sim | Único, lowercase, indexado (`ana-unhas`) |
+| `slugTravado` | Boolean | Sim | Default `false`; trava após edição/impressão |
+| `slugsAnteriores` | String[] | Não | Permite redirect 301 (RNF08) |
+| `whatsapp` | String | Sim | Único, formato E.164 (`5591999999999`) |
+| `senhaHash` | String | Sim | Hash bcrypt (`select: false`) |
+| `fotoUrl` | String | Não | URL otimizada |
+| `bio` | String | Não | Máx. 240 caracteres |
+| `especialidades` | String[] | Não | Ex.: `["gel", "fibra", "pe_e_mao"]` |
+| `bairro` | String | Sim | Ex.: `"Coqueiro"` |
+| `rua` | String | Não | Opcional |
+| `temaCor` | String | Sim | Default `"rose"` (6 paletas na Fase 2) |
+| `servicos` | `ServicoSubSchema[]` | Sim | Embutido: `{ _id, nome, duracaoMin, preco, ativo, ordem }` |
+| `horariosFuncionamento` | Map/Object | Sim | Dias `0..6`: `{ ativo, inicio, fim, almocoInicio?, almocoFim? }` |
+| `configAgenda` | Object | Sim | `{ limiteCancelamentoHoras: 2\|6\|12\|24, lembrete24hAtivo: false, faltasParaConfirmacao1h: 2, modoAusenteAte?: Date }` |
+| `statusAssinatura` | Enum | Sim | `trial` \| `free` \| `pro` \| `pro_plus` \| `suspenso` |
+| `trialTerminaEm` | Date | Não | `createdAt + 14 dias` |
+| `optInHub` | Boolean | Sim | Default `false` (Fase 3) |
+| `seloVerificado` | Boolean | Sim | Default `false` |
+| `notaMedia` | Number | Sim | Default `0` |
+| `totalAvaliacoes` | Number | Sim | Default `0` |
+
+## 2. `Cliente` (`clientes`)
+
+Carteira isolada por manicure. Uma manicure nunca acessa clientes de outra.
+
+| Campo | Tipo | Obrigatório | Detalhes |
+|---|---|---|---|
+| `profissionalId` | ObjectId | Sim | Ref `Profissional`, indexado |
+| `nome` | String | Sim | Nome da cliente |
+| `whatsapp` | String | Sim | E.164; índice composto único `{ profissionalId: 1, whatsapp: 1 }` |
+| `notas` | `[{ texto, criadoEm }]` | Não | Preferências ("gel nude", "alérgica a acetona") |
+| `faltas` | Number | Sim | Default `0` |
+| `ultimaVisita` | Date | Não | Atualizado ao concluir agendamento |
+| `totalGasto` | Number | Sim | Em reais, atualizado ao concluir |
+| `consentimentoLGPD` | Object | Sim | `{ aceito: Boolean, em: Date, ip?: String }` |
+
+## 3. `Agendamento` (`agendamentos`)
+
+| Campo | Tipo | Obrigatório | Detalhes |
+|---|---|---|---|
+| `profissionalId` | ObjectId | Sim | Ref `Profissional` |
+| `clienteId` | ObjectId | Sim | Ref `Cliente` |
+| `servicoSnapshot` | Object | Sim | `{ servicoId, nome, duracaoMin, preco }` (imutável após agendar) |
+| `dataHora` | Date | Sim | Início do atendimento (UTC armazenado, renderizado em `America/Belem`) |
+| `dataFim` | Date | Sim | `dataHora + duracaoMin` (facilita query de sobreposição) |
+| `status` | Enum | Sim | `pendente` \| `confirmado` \| `concluido` \| `cancelado` \| `falta` |
+| `origem` | Enum | Sim | `link_proprio` \| `hub` \| `qr` \| `manual` |
+| `tokenConfirmacao` | String | Sim | Token aleatório único (hex 32 bytes) para confirmar/cancelar sem login |
+| `expiraConfirmacaoEm` | Date | Não | `+2h` (ou `+1h` se cliente tiver `faltas >= 2`) |
+| `pagamento` | Object | Não | `{ metodo: 'pix'\|'dinheiro'\|'cartao', valorPago, registradoEm }` |
+| `lembretesEnviados` | Object | Sim | `{ confirmacao?: Date, lembrete24h?: Date, lembrete2h?: Date }` |
+
+**Índices recomendados:**
+- `{ profissionalId: 1, dataHora: 1, status: 1 }` (agenda do dia / anti-conflito)
+- `{ tokenConfirmacao: 1 }` (único)
+- `{ status: 1, expiraConfirmacaoEm: 1 }` (cron de expiração)
+- `{ status: 1, dataHora: 1 }` (cron de lembretes 2h/24h)
+
+## 4. `BloqueioAgenda` (`bloqueios_agenda`)
+
+| Campo | Tipo | Obrigatório | Detalhes |
+|---|---|---|---|
+| `profissionalId` | ObjectId | Sim | Ref `Profissional` |
+| `inicio` | Date | Sim | Início do bloqueio |
+| `fim` | Date | Sim | Fim do bloqueio |
+| `motivo` | String | Não | Ex.: "Curso de fibra", "Compromisso pessoal" |
+
+## 5. `MensagemLog` (`mensagens_log`)
+
+Auditoria e controle de custo de mensageria.
+
+| Campo | Tipo | Obrigatório | Detalhes |
+|---|---|---|---|
+| `profissionalId` | ObjectId | Sim | Ref `Profissional` |
+| `agendamentoId` | ObjectId | Não | Ref `Agendamento` |
+| `destinoWhatsapp` | String | Sim | Número da cliente ou manicure |
+| `tipo` | Enum | Sim | `confirmacao` \| `lembrete_2h` \| `lembrete_24h` \| `aviso_atraso` \| `trial` \| `avaliacao` |
+| `provider` | Enum | Sim | `mock` \| `hybrid` \| `meta_cloud` |
+| `conteudo` | String | Sim | Mensagem enviada |
+| `status` | Enum | Sim | `pendente` \| `enviado` \| `falhou` |
+| `erro` | String | Não | Detalhe técnico se falhou |
+| `custoEstimado` | Number | Sim | Default `0` (monitoramento de margem) |
+
+## 6. `Assinatura` (`assinaturas`) e `Avaliacao` (`avaliacoes`)
+- `Assinatura`: `profissionalId`, `plano`, `status`, `vencimento`, `gatewayId`, `historicoPagamentos[]`.
+- `Avaliacao` (Fase 2): `agendamentoId` (único), `profissionalId`, `nota` (1–5), `comentario`, `aprovada`, `denunciada`.

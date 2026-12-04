@@ -1,0 +1,25 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  PORT: z.coerce.number().default(4000),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  MONGODB_URI: z.string().optional().default(''),
+  JWT_SECRET: z.string().min(16).default('dev-secret-change-in-production-dondoca'),
+  APP_TIMEZONE: z.string().default('America/Belem'),
+  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  WHATSAPP_PROVIDER: z.enum(['mock', 'hybrid', 'meta_cloud']).default('mock'),
+  WHATSAPP_HYBRID_URL: z.string().optional().default(''),
+  WHATSAPP_HYBRID_TOKEN: z.string().optional().default(''),
+  META_WA_TOKEN: z.string().optional().default(''),
+  META_WA_PHONE_ID: z.string().optional().default('')
+});
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('Erro nas variáveis de ambiente:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+export const env = parsed.data;

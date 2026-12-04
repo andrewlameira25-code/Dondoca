@@ -1,0 +1,57 @@
+# 04 — API e Contratos REST
+
+Base URL local: `http://localhost:4000/api`
+Formato: JSON (`Content-Type: application/json`)
+
+## 1. Saúde e Diagnóstico
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `GET` | `/health` | Pública | Retorna status da API, fuso (`America/Belem`), status do MongoDB e provider WhatsApp ativo. |
+
+## 2. Autenticação e Onboarding da Manicure
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `POST` | `/auth/register` | Pública | Cria conta da manicure (nome, nomeFantasia, whatsapp, senha, bairro), gera slug único e inicia Trial de 14 dias. |
+| `POST` | `/auth/login` | Pública | Autentica por WhatsApp + senha e retorna JWT. |
+| `GET` | `/pro/me` | JWT | Retorna perfil completo, serviços, horários e status da assinatura. |
+| `PUT` | `/pro/me` | JWT | Atualiza perfil, bio, especialidades, tema, slug (se não travado), serviços e horários. |
+
+## 3. Página Pública e Agendamento (Sem Login)
+
+*Rate limit aplicado em todas as rotas de escrita.*
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `GET` | `/public/m/:slug` | Pública | Dados públicos da manicure (perfil, serviços ativos, horários). Nunca retorna dados de clientes. |
+| `GET` | `/public/m/:slug/slots?data=YYYY-MM-DD&servicoId=...` | Pública | Retorna lista de horários disponíveis em `America/Belem` já descontando almoço, bloqueios e agendamentos. |
+| `POST` | `/public/m/:slug/agendamentos` | Pública | Cria agendamento `pendente` (nome, whatsapp, servicoId, dataHora, consentimentoLGPD=true). Retorna `409` se houver conflito. |
+| `GET` | `/public/agendamentos/:token` | Pública | Consulta resumo do agendamento pelo `tokenConfirmacao`. |
+| `POST` | `/public/agendamentos/:token/confirmar` | Pública | Confirma o agendamento (`pendente` → `confirmado`). |
+| `POST` | `/public/agendamentos/:token/cancelar` | Pública | Cancela respeitando `limiteCancelamentoHoras`. |
+
+## 4. Painel da Manicure (Multi-Tenant por `req.tenantId`)
+
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `GET` | `/pro/agendamentos?inicio=...&fim=...` | JWT | Lista agendamentos do período (Hoje / Semana / Mês). |
+| `PATCH` | `/pro/agendamentos/:id/status` | JWT | Atualiza status (`confirmado`, `concluido` + pagamento Pix/dinheiro/cartão, `cancelado`, `falta`). |
+| `POST` | `/pro/bloqueios` | JWT | Cria bloqueio manual de agenda. |
+| `GET` | `/pro/bloqueios` | JWT | Lista bloqueios futuros. |
+| `DELETE` | `/pro/bloqueios/:id` | JWT | Remove bloqueio. |
+| `GET` | `/pro/clientes` | JWT | Lista carteira de clientes da manicure. |
+| `GET` | `/pro/clientes/:id` | JWT | Ficha completa da cliente (histórico, faltas, total gasto, notas). |
+| `POST` | `/pro/clientes/:id/notas` | JWT | Adiciona nota pessoal à ficha da cliente. |
+| `GET` | `/pro/clientes/export/lgpd` | JWT | Exporta toda a carteira do inquilino em JSON (RF25). |
+| `GET` | `/pro/financeiro/hoje` | JWT | Caixa do dia (total concluído por forma de pagamento). |
+| `GET` | `/pro/mensagens` | JWT | Histórico de disparos de WhatsApp (`MensagemLog`) do inquilino. |
+
+## 5. Padrão de Erros
+
+```json
+{
+  "error": "SLOT_CONFLICT",
+  "message": "Esse horário acabou de ser preenchido, escolha outro."
+}
+```

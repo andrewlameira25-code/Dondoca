@@ -4,15 +4,15 @@ import { AssinaturaPagamentoModel } from '../models/AssinaturaPagamento';
 import { ProfissionalModel } from '../models/Profissional';
 import { sendPushToPro } from './push.service';
 
-const INFINITEPAY_CHECKOUT_URL = 'https://api.checkout.infinitepay.io/invoices/public/checkout/links';
-const INFINITEPAY_PAYMENT_CHECK_URL = 'https://api.checkout.infinitepay.io/payment_check';
+const INFINITEPAY_CHECKOUT_URL = 'https://api.infinitepay.io/invoices/public/checkout/links';
+const INFINITEPAY_PAYMENT_CHECK_URL = 'https://api.infinitepay.io/invoices/public/checkout/payment_check';
 
 export function isInfinitePayConfigured(): boolean {
   return Boolean(env.INFINITEPAY_HANDLE.trim());
 }
 
 export function getInfinitePayHandle(): string {
-  return env.INFINITEPAY_HANDLE.trim().replace(/^@/, '');
+  return env.INFINITEPAY_HANDLE.trim().replace(/^[@$]+/, '');
 }
 
 export function buildOrderNsu(profissionalId: string): string {
@@ -79,17 +79,26 @@ export async function createInfinitePaySubscriptionCheckout(
     body: JSON.stringify(payload)
   });
 
-  const data = (await res.json().catch(() => ({}))) as {
+  const rawText = await res.text().catch(() => '');
+  let data: {
     url?: string;
     checkout_url?: string;
     link?: string;
     slug?: string;
     message?: string;
-  };
+    error?: string;
+  } = {};
+  try {
+    data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+  } catch {
+    data = { message: rawText.slice(0, 200) };
+  }
 
   const checkoutUrl = data.url || data.checkout_url || data.link;
   if (!res.ok || !checkoutUrl) {
-    throw new Error(data.message || `Falha ao gerar link de pagamento InfinitePay (HTTP ${res.status}).`);
+    const reason = data.message || data.error || `HTTP ${res.status}`;
+    console.error('[InfinitePay] Falha ao criar checkout:', res.status, rawText.slice(0, 400));
+    throw new Error(`InfinitePay recusou a criação do checkout: ${reason}`);
   }
 
   await AssinaturaPagamentoModel.create({

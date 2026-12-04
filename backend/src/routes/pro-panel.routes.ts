@@ -610,7 +610,8 @@ proPanelRouter.post('/assinatura/checkout', async (req: AuthenticatedRequest, re
 
     res.status(201).json(checkout);
   } catch (err) {
-    next(err);
+    const msg = err instanceof Error ? err.message : 'Erro ao comunicar com a InfinitePay.';
+    res.status(502).json({ error: 'INFINITEPAY_ERROR', message: msg });
   }
 });
 

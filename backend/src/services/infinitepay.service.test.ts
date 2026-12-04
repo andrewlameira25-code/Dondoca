@@ -22,7 +22,7 @@ describe('infinitepay.service', () => {
   });
 
   it('confirma paid=true consultando /payment_check na InfinitePay', async () => {
-    env.INFINITEPAY_HANDLE = '@dondoccapay';
+    env.INFINITEPAY_HANDLE = '$dondoccapay';
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({ paid: true, amount: 1000, capture_method: 'pix' })
@@ -36,7 +36,7 @@ describe('infinitepay.service', () => {
 
     expect(result).toEqual({ paid: true, amount: 1000, captureMethod: 'pix' });
     expect(fetchSpy).toHaveBeenCalledWith(
-      'https://api.checkout.infinitepay.io/payment_check',
+      'https://api.infinitepay.io/invoices/public/checkout/payment_check',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({

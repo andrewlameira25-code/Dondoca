@@ -97,3 +97,12 @@ cloudflared tunnel --url http://localhost:8080
 | `POST` | `/api/pro/whatsapp/connect` | Cria/conecta instância `dondocca_<tenantId>` retornando `qrCodeBase64` e/ou `pairingCode`. |
 | `POST` | `/api/pro/whatsapp/disconnect` | Faz logout da instância e atualiza status para `desconectado`. |
 | `POST` | `/api/pro/whatsapp/test` | Envia mensagem de teste para o WhatsApp da própria profissional. |
+
+
+## 8. Execução em Segundo Plano no Windows (Modo Invisível)
+Para manter o WhatsApp Worker (`porta 8080`) e o Tunnel Ngrok fixo rodando **sem janelas pretas abertas na barra de tarefas**:
+- **Iniciar oculto:** dê duplo clique em `iniciar-whatsapp-segundo-plano.vbs` (chama `whatsapp-worker/scripts/start-background.ps1` com `-WindowStyle Hidden`).
+- **Ver status e logs:** execute `status-whatsapp-dondocca.bat` (mostra se Worker e Ngrok estão `ONLINE` e as últimas 15 linhas de `whatsapp-worker/logs/worker.log`).
+- **Parar processos:** execute `parar-whatsapp-dondocca.bat` (encerra Worker loop, processo da porta `8080` e Ngrok/Cloudflared com segurança).
+- **Subir automaticamente ao ligar o PC (opcional):** execute `ativar-inicio-automatico-windows.bat` para criar o atalho em `Startup` do Windows.
+- **Proteções:** evita abrir instâncias duplicadas caso a porta `8080` ou o `ngrok` já estejam ativos; reinicia o Worker automaticamente em 5s em caso de queda.

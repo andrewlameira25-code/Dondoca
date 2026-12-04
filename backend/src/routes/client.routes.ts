@@ -8,6 +8,7 @@ import { ClientAuthenticatedRequest, requireClientAuth } from '../middlewares/au
 import { AgendamentoModel } from '../models/Agendamento';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
+import { savePushSubscription } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
 
 export const clientRouter = Router();
@@ -293,6 +294,40 @@ clientRouter.get(
         .filter(Boolean);
 
       res.json({ lojas });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+const clientPushSchema = z.object({
+  endpoint: z.string().url(),
+  keys: z.object({
+    p256dh: z.string().min(1),
+    auth: z.string().min(1)
+  })
+});
+
+clientRouter.post(
+  '/push/subscribe',
+  requireClientAuth,
+  async (req: ClientAuthenticatedRequest, res, next) => {
+    try {
+      const parsed = clientPushSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Inscrição push inválida.' });
+        return;
+      }
+
+      await savePushSubscription({
+        ownerType: 'client',
+        clientWhatsapp: req.clientWhatsapp,
+        endpoint: parsed.data.endpoint,
+        keys: parsed.data.keys,
+        userAgent: req.headers['user-agent']
+      });
+
+      res.status(201).json({ subscribed: true });
     } catch (err) {
       next(err);
     }

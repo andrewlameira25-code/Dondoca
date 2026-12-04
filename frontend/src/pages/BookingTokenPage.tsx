@@ -10,7 +10,8 @@ import {
   XCircle
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { NotificationPromptBanner } from '../components/NotificationPromptBanner';
 import '../features/landing/landing.css';
 import {
   ApiError,
@@ -19,6 +20,7 @@ import {
   confirmBookingByToken,
   fetchBookingByToken
 } from '../lib/api';
+import { getClientToken } from '../lib/clientApi';
 
 function formatBelemDateTime(iso: string): string {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -37,6 +39,11 @@ function formatCurrency(value: number): string {
 
 export function BookingTokenPage() {
   const { token } = useParams();
+  const location = useLocation();
+  const clientAccountCreated = Boolean(
+    (location.state as { clientAccountCreated?: boolean } | null)?.clientAccountCreated
+  );
+  const hasClientSession = Boolean(getClientToken());
   const [booking, setBooking] = useState<BookingSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -152,6 +159,8 @@ export function BookingTokenPage() {
   return (
     <main className="dondoca-landing min-h-screen px-4 py-8">
       <div className="mx-auto max-w-md space-y-4">
+        {hasClientSession && <NotificationPromptBanner role="client" compact />}
+
         <div className="dondoca-card-editorial space-y-4 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadge}`}>
@@ -309,6 +318,25 @@ export function BookingTokenPage() {
                 <XCircle className="h-4 w-4" aria-hidden="true" /> Cancelar agendamento
               </button>
             ))}
+
+          <div className="rounded-2xl border border-[#B81D4E]/20 bg-[#FFF7F9] p-4 text-center space-y-2">
+            <p className="text-xs font-bold text-[#1F1918]">
+              {clientAccountCreated
+                ? 'Sua área de agendamentos foi criada com sua senha!'
+                : 'Acompanhe todos os seus horários'}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[#635652]">
+              {clientAccountCreated
+                ? 'Sempre que quiser ver seus próximos horários, histórico ou profissionais favoritas, entre em Meus Horários com seu WhatsApp e a senha de 4 números que você escolheu.'
+                : 'Veja todos os seus agendamentos, histórico e profissionais favoritas em um só lugar.'}
+            </p>
+            <Link
+              to="/cliente"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-[#1F1918] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#3A2F2D]"
+            >
+              Ver todos os meus horários →
+            </Link>
+          </div>
 
           <div className="pt-2 text-center">
             <Link

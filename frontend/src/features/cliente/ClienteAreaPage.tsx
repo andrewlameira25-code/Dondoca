@@ -26,6 +26,7 @@ import {
   registerClientAccount,
   saveClientSession
 } from '../../lib/clientApi';
+import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import '../landing/landing.css';
 
@@ -300,6 +301,8 @@ export function ClienteAreaPage() {
       </header>
 
       <main className="mx-auto max-w-2xl space-y-5 px-4 pt-5">
+        <NotificationPromptBanner role="client" />
+
         {/* Abas */}
         <div className="grid grid-cols-3 gap-2">
           {(

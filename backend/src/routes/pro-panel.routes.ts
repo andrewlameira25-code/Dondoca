@@ -7,6 +7,7 @@ import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ProfissionalModel } from '../models/Profissional';
 import { getBelemDayBounds, parseBelemDateTime } from '../services/slots.service';
+import { savePushSubscription, sendPushToClient } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
 
 export const proPanelRouter = Router();
@@ -228,6 +229,22 @@ proPanelRouter.patch('/agendamentos/:id/status', async (req: AuthenticatedReques
     }
 
     await agendamento.save();
+
+    // Dispara push para a cliente quando a profissional confirma ou cancela
+    if (status === 'confirmado' || status === 'cancelado') {
+      const cli = await ClienteModel.findById(agendamento.clienteId).select('whatsapp').lean();
+      if (cli?.whatsapp) {
+        await sendPushToClient(cli.whatsapp, {
+          title: status === 'confirmado' ? 'Horário confirmado!' : 'Agendamento cancelado',
+          body:
+            status === 'confirmado'
+              ? `Seu horário de ${agendamento.servicoSnapshot.nome} foi confirmado.`
+              : `Seu horário de ${agendamento.servicoSnapshot.nome} foi cancelado pela profissional.`,
+          url: `/agendamento/${agendamento.tokenConfirmacao}`
+        });
+      }
+    }
+
     res.json({ agendamento });
   } catch (err) {
     next(err);
@@ -254,6 +271,17 @@ proPanelRouter.patch('/agendamentos/:id/sinal', async (req: AuthenticatedRequest
     }
 
     await agendamento.save();
+
+    // Dispara push para a cliente avisando que o Sinal Pix foi confirmado
+    const cli = await ClienteModel.findById(agendamento.clienteId).select('whatsapp').lean();
+    if (cli?.whatsapp) {
+      await sendPushToClient(cli.whatsapp, {
+        title: 'Sinal Pix confirmado!',
+        body: `Seu sinal de R$ ${agendamento.sinalPix.valor.toFixed(2)} para ${agendamento.servicoSnapshot.nome} foi confirmado.`,
+        url: `/agendamento/${agendamento.tokenConfirmacao}`
+      });
+    }
+
     res.json({ agendamento });
   } catch (err) {
     next(err);
@@ -474,6 +502,37 @@ proPanelRouter.post('/clientes/:id/notas', async (req: AuthenticatedRequest, res
     }
 
     res.status(201).json({ cliente });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 6. Inscrição Web Push da Empreendedora
+const pushSubSchema = z.object({
+  endpoint: z.string().url(),
+  keys: z.object({
+    p256dh: z.string().min(1),
+    auth: z.string().min(1)
+  })
+});
+
+proPanelRouter.post('/push/subscribe', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = pushSubSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Inscrição push inválida.' });
+      return;
+    }
+
+    await savePushSubscription({
+      ownerType: 'pro',
+      profissionalId: req.tenantId,
+      endpoint: parsed.data.endpoint,
+      keys: parsed.data.keys,
+      userAgent: req.headers['user-agent']
+    });
+
+    res.status(201).json({ subscribed: true });
   } catch (err) {
     next(err);
   }

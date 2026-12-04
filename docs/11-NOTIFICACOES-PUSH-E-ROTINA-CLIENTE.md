@@ -1,0 +1,37 @@
+# 11 — Notificações Push (Web Push VAPID) e Rotina da Cliente (`/cliente`)
+
+> Especificação aprovada pelo Gerente do Projeto (Andrew). Custo **R$ 0** usando W3C Web Push (VAPID) + Service Worker PWA (`frontend/public/sw.js`).
+
+## 1. Arquitetura Web Push (Custo R$ 0)
+
+- **Backend:** `web-push` com par de chaves VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` no Render).
+- **Banco (`push_subscriptions`):** Armazena `{ endpoint, keys: { p256dh, auth }, ownerType: 'pro' | 'client', profissionalId?, clientWhatsapp? }`. Subscriptions inválidas (`404`/`410`) são removidas automaticamente.
+- **Service Worker (`frontend/public/sw.js`):** Recebe eventos `push` mesmo com o navegador fechado e abre a URL de destino ao tocar na notificação (`/painel`, `/cliente` ou `/agendamento/:token`).
+- **Banner Persistente (`NotificationPromptBanner`):** Sempre que a empreendedora (`/painel`) ou a cliente (`/cliente`, `/agendamento/:token`) entra e `Notification.permission !== 'granted'`, exibe o convite para ativar notificações no celular.
+
+### Gatilhos de Push Ativos
+- **Para a Empreendedora:**
+  - Novo agendamento recebido em `/m/:slug`
+  - Cliente confirmou horário pelo link
+  - Cliente cancelou horário pelo link
+- **Para a Cliente:**
+  - Horário confirmado (pela cliente ou pela empreendedora)
+  - Sinal Pix confirmado pela empreendedora
+  - Lembrete **2h antes** (em paralelo ao WhatsApp)
+  - Cancelamento pela empreendedora
+
+## 2. PIN Escolhido pela Cliente no Agendamento + Rotina `/cliente`
+
+- No modal de agendamento (`/m/:slug`), se a cliente ainda não estiver logada em `/cliente`, ela **escolhe sua própria senha numérica de 4 dígitos** junto com Nome e WhatsApp.
+- No backend (`POST /api/public/m/:slug/agendamentos`):
+  - Se não existir `ContaCliente` para o WhatsApp, cria automaticamente com o PIN escolhido pela cliente e devolve `clientToken` (já logando a cliente automaticamente).
+  - Se já existir `ContaCliente`, **preserva o PIN anterior** (segurança contra terceiros).
+- A tela `/agendamento/:token` e a mensagem de WhatsApp passam a direcionar a cliente para **`https://dondocca.vercel.app/cliente`** para criar o hábito de consultar seus horários e espaços lá.
+
+## 3. Como Gerar as Chaves VAPID para o Render (1 comando)
+
+Na pasta `backend/`:
+```powershell
+npx web-push generate-vapid-keys
+```
+Cole `Public Key` em `VAPID_PUBLIC_KEY`, `Private Key` em `VAPID_PRIVATE_KEY` e `mailto:suporte@dondocca.com.br` em `VAPID_SUBJECT` no Render.

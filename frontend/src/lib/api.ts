@@ -161,12 +161,18 @@ export async function createPublicBooking(
     hora: string;
     nome: string;
     whatsapp: string;
+    pin?: string;
     modalidade?: 'espaco_proprio' | 'domicilio';
     enderecoDomicilio?: string;
     respostasPreTriagem?: { pergunta: string; resposta: string }[];
     consentimentoLGPD: true;
   }
-): Promise<{ agendamento: BookingSummary }> {
+): Promise<{
+  agendamento: BookingSummary;
+  clientToken?: string;
+  clientAccountCreated?: boolean;
+  clientePerfil?: { id: string; nome: string; whatsapp: string };
+}> {
   return request(`/public/m/${encodeURIComponent(slug)}/agendamentos`, {
     method: 'POST',
     body: JSON.stringify(payload)

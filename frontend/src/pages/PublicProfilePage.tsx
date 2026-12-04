@@ -15,7 +15,7 @@ import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CATEGORIAS_CATALOGO } from '../data/categorias';
 import '../features/landing/landing.css';
-import { getCachedClientProfile } from '../lib/clientApi';
+import { getCachedClientProfile, getClientToken, saveClientSession } from '../lib/clientApi';
 import {
   ApiError,
   AvailableSlot,
@@ -120,11 +120,13 @@ export function PublicProfilePage() {
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const cachedClient = useMemo(() => getCachedClientProfile(), []);
+  const isClientLoggedIn = useMemo(() => Boolean(getClientToken()), []);
   const [selectedHora, setSelectedHora] = useState<string>('');
   const [nome, setNome] = useState(() => cachedClient?.nome || '');
   const [whatsapp, setWhatsapp] = useState(() =>
     cachedClient?.whatsapp ? formatPhoneBR(cachedClient.whatsapp.replace(/^55/, '')) : ''
   );
+  const [pin, setPin] = useState('');
   const [modalidadeEscolhida, setModalidadeEscolhida] = useState<'espaco_proprio' | 'domicilio'>(
     'espaco_proprio'
   );
@@ -196,6 +198,11 @@ export function PublicProfilePage() {
     e.preventDefault();
     if (!profile || !selectedService?._id || !selectedHora) return;
 
+    if (!isClientLoggedIn && !/^\d{4}$/.test(pin)) {
+      setBookingError('Escolha sua senha (PIN) com exatamente 4 números para acompanhar seus horários.');
+      return;
+    }
+
     if (!consentimentoLGPD) {
       setBookingError('Marque o aceite de privacidade (LGPD) para concluir.');
       return;
@@ -212,20 +219,27 @@ export function PublicProfilePage() {
         }))
         .filter((item) => item.resposta.length > 0);
 
-      const { agendamento } = await createPublicBooking(profile.slug, {
+      const res = await createPublicBooking(profile.slug, {
         servicoId: selectedService._id,
         data: selectedDate,
         hora: selectedHora,
         nome,
         whatsapp,
+        pin: !isClientLoggedIn ? pin : undefined,
         modalidade: modalidadeEscolhida,
         enderecoDomicilio: modalidadeEscolhida === 'domicilio' ? enderecoDomicilio : undefined,
         respostasPreTriagem,
         consentimentoLGPD: true
       });
 
-      if (agendamento.tokenConfirmacao) {
-        navigate(`/agendamento/${agendamento.tokenConfirmacao}`);
+      if (res.clientToken && res.clientePerfil) {
+        saveClientSession(res.clientToken, res.clientePerfil);
+      }
+
+      if (res.agendamento.tokenConfirmacao) {
+        navigate(`/agendamento/${res.agendamento.tokenConfirmacao}`, {
+          state: { clientAccountCreated: Boolean(res.clientAccountCreated) }
+        });
       }
     } catch (err) {
       if (err instanceof ApiError) {
@@ -792,7 +806,7 @@ export function PublicProfilePage() {
               {selectedHora && (
                 <div className="space-y-3 border-t border-[#EAE2DA] pt-3.5">
                   <p className="text-xs font-bold text-[#1F1918]">
-                    3. Seus dados (sem precisar criar senha)
+                    {isClientLoggedIn ? '3. Confirme seus dados' : '3. Seus dados e senha de acesso'}
                   </p>
                   <input
                     type="text"
@@ -810,6 +824,34 @@ export function PublicProfilePage() {
                     placeholder="(91) 99999-9999"
                     className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
                   />
+
+                  {!isClientLoggedIn && (
+                    <div className="space-y-1.5 rounded-xl border border-[#B81D4E]/20 bg-[#FFF7F9] p-3">
+                      <label
+                        htmlFor="pin-agendamento"
+                        className="block text-xs font-bold text-[#1F1918]"
+                      >
+                        Escolha sua senha de 4 números (PIN)
+                      </label>
+                      <input
+                        id="pin-agendamento"
+                        type="password"
+                        inputMode="numeric"
+                        pattern="[0-9]{4}"
+                        maxLength={4}
+                        required
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        placeholder="Ex: 1234"
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-center text-base font-bold tracking-[0.5em] text-[#1F1918] focus:border-[#B81D4E] focus:outline-none"
+                      />
+                      <p className="text-[11px] leading-snug text-[#635652]">
+                        Você vai usar seu WhatsApp e essa senha na área <strong>Meus Horários</strong>{' '}
+                        para acompanhar ou cancelar seus agendamentos. Se já tiver conta, sua senha
+                        antiga continua valendo.
+                      </p>
+                    </div>
+                  )}
 
                   {/* Escolha de modalidade (RF43) */}
                   {profile.modalidadeAtendimento === 'ambos' && (

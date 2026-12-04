@@ -1,11 +1,15 @@
+import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { Router } from 'express';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { AgendamentoModel } from '../models/Agendamento';
 import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
+import { ContaClienteModel } from '../models/ContaCliente';
 import { getDefaultPaginaConfig, ProfissionalModel } from '../models/Profissional';
+import { isPushConfigured, sendPushToPro } from '../services/push.service';
 import {
   calculateAvailableSlots,
   formatBelemDateTimePtBR,
@@ -18,6 +22,13 @@ import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
 export const publicRouter = Router();
 
+publicRouter.get('/push/vapid-key', (_req, res) => {
+  res.json({
+    enabled: isPushConfigured(),
+    publicKey: env.VAPID_PUBLIC_KEY.trim() || null
+  });
+});
+
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^\d{2}:\d{2}$/;
 
@@ -27,6 +38,7 @@ const createBookingSchema = z.object({
   hora: z.string().regex(timeRegex, 'Horário inválido (use HH:mm)'),
   nome: z.string().trim().min(2, 'Informe seu nome').max(100),
   whatsapp: z.string().trim().min(10, 'Informe um WhatsApp válido com DDD'),
+  pin: z.string().regex(/^\d{4}$/, 'A senha deve ter exatamente 4 números.').optional(),
   modalidade: z.enum(['espaco_proprio', 'domicilio']).optional().default('espaco_proprio'),
   enderecoDomicilio: z.string().trim().max(220).optional().default(''),
   respostasPreTriagem: z
@@ -229,8 +241,17 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     }
 
     const now = new Date();
-    const { servicoId, data, hora, nome, origem, modalidade, enderecoDomicilio, respostasPreTriagem } =
-      parsed.data;
+    const {
+      servicoId,
+      data,
+      hora,
+      nome,
+      pin,
+      origem,
+      modalidade,
+      enderecoDomicilio,
+      respostasPreTriagem
+    } = parsed.data;
 
     if (modalidade === 'domicilio' && enderecoDomicilio.trim().length < 5) {
       res.status(400).json({
@@ -378,8 +399,33 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       expiraConfirmacaoEm
     });
 
+    // Se a cliente escolheu um PIN de 4 dígitos e ainda não tem ContaCliente, cria e já gera sessão /cliente
+    let clientToken: string | undefined;
+    let clientAccountCreated = false;
+    let clientProfile: { id: string; nome: string; whatsapp: string } | undefined;
+
+    if (pin) {
+      const existingAccount = await ContaClienteModel.findOne({ whatsapp }).select('_id nome whatsapp');
+      if (!existingAccount) {
+        const pinHash = await bcrypt.hash(pin, 10);
+        const novaConta = await ContaClienteModel.create({
+          nome,
+          whatsapp,
+          pinHash
+        });
+        clientToken = jwt.sign(
+          { contaClienteId: novaConta.id, whatsapp: novaConta.whatsapp, role: 'client' },
+          env.JWT_SECRET,
+          { expiresIn: '30d' }
+        );
+        clientAccountCreated = true;
+        clientProfile = { id: novaConta.id, nome: novaConta.nome, whatsapp: novaConta.whatsapp };
+      }
+    }
+
     const frontendBase = env.CORS_ORIGIN.split(',')[0].trim();
     const confirmUrl = `${frontendBase}/agendamento/${tokenConfirmacao}`;
+    const clientAreaUrl = `${frontendBase}/cliente`;
     const dataFormatada = formatBelemDateTimePtBR(dataHora);
 
     await sendAndLogWhatsApp({
@@ -389,13 +435,23 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       tipo: 'confirmacao',
       templateName: 'confirmacao_agendamento',
       templateParams: [nome, profissional.nomeFantasia, servico.nome, dataFormatada, confirmUrl],
-      text: `Oi ${nome}! Aqui é da agenda da ${profissional.nomeFantasia}. Recebemos seu pedido de ${servico.nome} para ${dataFormatada}. Confirme em até ${horasParaConfirmar}h aqui: ${confirmUrl}`
+      text: `Oi ${nome}! Aqui é da agenda da ${profissional.nomeFantasia}. Recebemos seu pedido de ${servico.nome} para ${dataFormatada}. Confirme em até ${horasParaConfirmar}h: ${confirmUrl}\n\nAcompanhe todos os seus horários em: ${clientAreaUrl}`
+    });
+
+    await sendPushToPro(profissional._id, {
+      title: `Novo agendamento — ${profissional.nomeFantasia}`,
+      body: `${nome} pediu ${servico.nome} para ${dataFormatada}.`,
+      url: '/painel',
+      tag: `booking-${agendamento.id}`
     });
 
     agendamento.lembretesEnviados.confirmacao = new Date();
     await agendamento.save();
 
     res.status(201).json({
+      clientToken,
+      clientAccountCreated,
+      clientePerfil: clientProfile,
       agendamento: {
         id: agendamento.id,
         status: agendamento.status,
@@ -526,6 +582,13 @@ publicRouter.post('/agendamentos/:token/confirmar', async (req, res, next) => {
     agendamento.status = 'confirmado';
     await agendamento.save();
 
+    await sendPushToPro(agendamento.profissionalId, {
+      title: 'Horário confirmado!',
+      body: `${agendamento.servicoSnapshot.nome} (${formatBelemDateTimePtBR(agendamento.dataHora)}) foi confirmado pela cliente.`,
+      url: '/painel',
+      tag: `confirm-${agendamento.id}`
+    });
+
     res.json({
       status: agendamento.status,
       message: 'Horário confirmado com sucesso! Enviaremos um lembrete 2h antes.'
@@ -573,6 +636,13 @@ publicRouter.post('/agendamentos/:token/cancelar', async (req, res, next) => {
     agendamento.status = 'cancelado';
     agendamento.motivoCancelamento = 'cancelado_pelo_cliente';
     await agendamento.save();
+
+    await sendPushToPro(agendamento.profissionalId, {
+      title: 'Horário cancelado pela cliente',
+      body: `${agendamento.servicoSnapshot.nome} de ${formatBelemDateTimePtBR(agendamento.dataHora)} voltou a ficar livre na agenda.`,
+      url: '/painel',
+      tag: `cancel-${agendamento.id}`
+    });
 
     res.json({
       status: agendamento.status,

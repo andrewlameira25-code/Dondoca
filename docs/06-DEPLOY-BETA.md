@@ -59,3 +59,16 @@ Para cada empreendedora conectar o próprio WhatsApp via QR Code ou código de 8
 - `EVOLUTION_API_KEY` = mesma chave definida no `infra/evolution/.env`
 
 *(Alternativamente, o sistema continua suportando `hybrid` e `meta_cloud` sem alteração de código.)*
+
+
+## 5. Notificações Push Nativas (Web Push + VAPID)
+Para ativar notificações push nativas no celular da empreendedora e da cliente (custo R$ 0), gere o par de chaves VAPID uma única vez:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Configure no **Render** (Environment Variables do serviço `dondoca`):
+- `VAPID_PUBLIC_KEY` = Public Key gerada
+- `VAPID_PRIVATE_KEY` = Private Key gerada
+- `VAPID_SUBJECT` = `mailto:suporte@dondocca.app` (ou e-mail administrativo)

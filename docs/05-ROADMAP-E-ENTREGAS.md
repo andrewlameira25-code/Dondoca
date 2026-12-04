@@ -63,3 +63,8 @@
 ## Fase 3 — Bairro como Rede (Após 20 manicures ativas)
 - [ ] Hub do bairro (`/coqueiro`) opt-in com badge de disponibilidade real
 - [ ] Ranking mensal por avaliações + campanhas coletivas + Plano Pro+ (R$ 19,90)
+
+
+## Entregas Pós-Beta Concluídas
+- [x] **Notificações Push Nativas (W3C Web Push + VAPID, custo zero)** para Empreendedora (`/painel`) e Cliente (`/cliente` e `/agendamento/:token`), com banner persistente solicitando ativação ao entrar enquanto a permissão não estiver concedida.
+- [x] **PIN de 4 números escolhido pela própria cliente no agendamento (`/m/:slug`)** + auto-login em `/cliente` + card destacado de rotina para acompanhar horários em `/agendamento/:token` e link `/cliente` na mensagem WhatsApp.

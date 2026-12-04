@@ -5,6 +5,7 @@ import { ClienteModel } from '../models/Cliente';
 import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
 import { formatBelemDateTimePtBR } from '../services/slots.service';
+import { sendPushToClient } from '../services/push.service';
 import { evaluateTrialMilestone } from '../services/trial.service';
 import { sendAndLogWhatsApp } from '../services/whatsapp.service';
 
@@ -114,6 +115,11 @@ export async function runRemindersJob(now = new Date()): Promise<{ sent2h: numbe
           templateName: 'lembrete_2h',
           templateParams: [cli.nome, pro.nomeFantasia, locked.servicoSnapshot.nome, dataFormatada],
           text: `Oi ${cli.nome}! Aqui é da agenda da ${pro.nomeFantasia}. Lembrete: seu horário de ${locked.servicoSnapshot.nome} é hoje (${dataFormatada}). Te esperamos!`
+        });
+        await sendPushToClient(cli.whatsapp, {
+          title: `Lembrete: ${pro.nomeFantasia} daqui a 2h!`,
+          body: `${locked.servicoSnapshot.nome} hoje às ${dataFormatada}.`,
+          url: `/agendamento/${locked.tokenConfirmacao}`
         });
         sent2h += 1;
       }

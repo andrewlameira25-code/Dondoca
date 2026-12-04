@@ -40,6 +40,7 @@ import {
   updateProBookingStatus
 } from '../../lib/api';
 import { Profissional } from '../../types/profile';
+import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
 import { getSupportWhatsappUrl } from '../../lib/support';
 import '../landing/landing.css';
 import { BloqueiosView } from './BloqueiosView';
@@ -342,6 +343,8 @@ export function PainelPage() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6">
+        <NotificationPromptBanner role="pro" />
+
         {/* Toast de feedback */}
         {toast && (
           <div

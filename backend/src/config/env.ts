@@ -16,7 +16,10 @@ const envSchema = z.object({
   EVOLUTION_API_KEY: z.string().optional().default(''),
   EVOLUTION_FALLBACK_INSTANCE: z.string().optional().default(''),
   META_WA_TOKEN: z.string().optional().default(''),
-  META_WA_PHONE_ID: z.string().optional().default('')
+  META_WA_PHONE_ID: z.string().optional().default(''),
+  VAPID_PUBLIC_KEY: z.string().optional().default(''),
+  VAPID_PRIVATE_KEY: z.string().optional().default(''),
+  VAPID_SUBJECT: z.string().optional().default('mailto:suporte@dondocca.com.br')
 });
 
 const parsed = envSchema.safeParse(process.env);

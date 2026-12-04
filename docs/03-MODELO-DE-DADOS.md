@@ -117,3 +117,14 @@ Acesso opcional da cliente final à Área da Cliente (`/cliente`) com PIN numér
 ## 7. `Assinatura` (`assinaturas`) e `Avaliacao` (`avaliacoes`)
 - `Assinatura`: `profissionalId`, `plano`, `status`, `vencimento`, `gatewayId`, `historicoPagamentos[]`.
 - `Avaliacao` (Fase 2): `agendamentoId` (único), `profissionalId`, `nota` (1–5), `comentario`, `aprovada`, `denunciada`.
+
+
+## 6. Coleção `pushsubscriptions` (Web Push nativo — VAPID)
+- `ownerType`: `'pro' | 'client'`
+- `profissionalId` (`ObjectId`, opcional, indexado): vinculado quando `ownerType = 'pro'`
+- `clienteWhatsapp` (`string`, opcional, indexado): telefone normalizado `55...` quando `ownerType = 'client'`
+- `endpoint` (`string`, único): URL do push service do navegador (FCM / Apple Push / Mozilla)
+- `keys`: `{ p256dh: string, auth: string }`
+- `userAgent` (`string`, opcional)
+- `createdAt`, `updatedAt`
+- **Higienização automática:** assinaturas expiradas (`404` / `410`) são removidas automaticamente pelo `push.service.ts`.

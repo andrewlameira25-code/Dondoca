@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { AuthenticatedRequest } from '../middlewares/auth';
@@ -6,6 +7,7 @@ import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ProfissionalModel } from '../models/Profissional';
 import { getBelemDayBounds, parseBelemDateTime } from '../services/slots.service';
+import { normalizeWhatsappBR } from '../utils/slug';
 
 export const proPanelRouter = Router();
 
@@ -42,6 +44,15 @@ const addNotaSchema = z.object({
   texto: z.string().trim().min(2, 'Escreva uma nota').max(300)
 });
 
+const createManualBookingSchema = z.object({
+  servicoId: z.string().min(1, 'Selecione um serviço'),
+  data: z.string().regex(dateRegex, 'Data inválida (YYYY-MM-DD)'),
+  hora: z.string().regex(timeRegex, 'Horário inválido (HH:mm)'),
+  nomeCliente: z.string().trim().min(2, 'Informe o nome da cliente').max(100),
+  whatsappCliente: z.string().trim().min(10, 'Informe o WhatsApp com DDD'),
+  status: z.enum(['confirmado', 'pendente']).optional().default('confirmado')
+});
+
 // 1. Agenda do dia ou intervalo
 proPanelRouter.get('/agendamentos', async (req: AuthenticatedRequest, res, next) => {
   try {
@@ -70,6 +81,94 @@ proPanelRouter.get('/agendamentos', async (req: AuthenticatedRequest, res, next)
       .lean();
 
     res.json({ data: dataParam, agendamentos });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 1.1 Encaixe manual rápido pela manicure (anti-conflito + isolamento tenant)
+proPanelRouter.post('/agendamentos/manual', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = createManualBookingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        message: 'Preencha cliente, WhatsApp, serviço, data e horário.'
+      });
+      return;
+    }
+
+    const profissional = await ProfissionalModel.findById(req.tenantId);
+    if (!profissional) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Profissional não encontrada.' });
+      return;
+    }
+
+    const { servicoId, data, hora, nomeCliente, status } = parsed.data;
+    const whatsapp = normalizeWhatsappBR(parsed.data.whatsappCliente);
+    if (whatsapp.length < 12) {
+      res.status(400).json({
+        error: 'INVALID_WHATSAPP',
+        message: 'Informe um WhatsApp válido com DDD (ex: 91 99999-9999).'
+      });
+      return;
+    }
+
+    const servico = profissional.servicos.find((s) => String(s._id) === servicoId);
+    if (!servico) {
+      res.status(404).json({ error: 'SERVICE_NOT_FOUND', message: 'Serviço não encontrado.' });
+      return;
+    }
+
+    const dataHora = parseBelemDateTime(data, hora);
+    const dataFim = new Date(dataHora.getTime() + servico.duracaoMin * 60 * 1000);
+
+    const conflito = await AgendamentoModel.exists({
+      profissionalId: profissional._id,
+      status: { $in: ['pendente', 'confirmado'] },
+      dataHora: { $lt: dataFim },
+      dataFim: { $gt: dataHora }
+    });
+
+    if (conflito) {
+      res.status(409).json({
+        error: 'SLOT_CONFLICT',
+        message: 'Já existe um atendimento marcado nesse horário. Escolha outro ou cancele o anterior.'
+      });
+      return;
+    }
+
+    const now = new Date();
+    let cliente = await ClienteModel.findOne({ profissionalId: profissional._id, whatsapp });
+    if (!cliente) {
+      cliente = await ClienteModel.create({
+        profissionalId: profissional._id,
+        nome: nomeCliente,
+        whatsapp,
+        consentimentoLGPD: { aceito: true, em: now }
+      });
+    } else if (cliente.nome !== nomeCliente) {
+      cliente.nome = nomeCliente;
+      await cliente.save();
+    }
+
+    const agendamento = await AgendamentoModel.create({
+      profissionalId: profissional._id,
+      clienteId: cliente._id,
+      servicoSnapshot: {
+        servicoId: String(servico._id),
+        nome: servico.nome,
+        duracaoMin: servico.duracaoMin,
+        preco: servico.preco
+      },
+      dataHora,
+      dataFim,
+      status,
+      origem: 'manual',
+      tokenConfirmacao: crypto.randomBytes(24).toString('hex')
+    });
+
+    res.status(201).json({ agendamento });
   } catch (err) {
     next(err);
   }
@@ -144,18 +243,28 @@ proPanelRouter.get('/financeiro/hoje', async (req: AuthenticatedRequest, res, ne
 
     const { inicio, fim } = getBelemDayBounds(dataParam);
 
-    const concluidos = await AgendamentoModel.find({
-      profissionalId: req.tenantId,
-      status: 'concluido',
-      dataHora: { $gte: inicio, $lte: fim }
-    })
-      .select('pagamento servicoSnapshot')
-      .lean();
+    const [concluidos, previstos] = await Promise.all([
+      AgendamentoModel.find({
+        profissionalId: req.tenantId,
+        status: 'concluido',
+        dataHora: { $gte: inicio, $lte: fim }
+      })
+        .select('pagamento servicoSnapshot')
+        .lean(),
+      AgendamentoModel.find({
+        profissionalId: req.tenantId,
+        status: { $in: ['pendente', 'confirmado'] },
+        dataHora: { $gte: inicio, $lte: fim }
+      })
+        .select('servicoSnapshot')
+        .lean()
+    ]);
 
     const resumo = {
       data: dataParam,
       totalConcluidos: concluidos.length,
       totalGeral: 0,
+      totalPrevisto: previstos.reduce((acc, item) => acc + (item.servicoSnapshot?.preco ?? 0), 0),
       porMetodo: {
         pix: 0,
         dinheiro: 0,

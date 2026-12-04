@@ -50,6 +50,7 @@
 - [x] QR Code em PNG + impressão/PDF para espelho + Cartão Digital 1080×1920 para Status do WhatsApp (`/painel/divulgar`)
 - [x] Preparação Deploy Beta (`frontend/vercel.json`, `render.yaml`, `docs/06-DEPLOY-BETA.md`)
 - [x] Landing Page de alta conversão na raiz (`/`): identidade Framboesa Verniz + Fraunces/Plus Jakarta Sans, preview interativo de celular com link ao vivo, simulador de prejuízo com faltas, comparativo assimétrico, FAQ acessível WCAG AA e lazy loading de rotas internas
+- [x] Novo Painel `/painel` responsivo (mobile + desktop 2 colunas): identidade editorial unificada, Encaixe Manual rápido (`POST /pro/agendamentos/manual`), Caixa do Dia (Recebido + Previsto + barra proporcional), Card Próxima Cliente, filtros na Carteira de Clientes, WhatsApp 1-toque, skeletons e toasts
 - [ ] Avaliações 1–5 estrelas com filtro automático + denúncia
 - [ ] Lista de espera + aviso de atraso em massa + modo férias
 - [ ] Clientes sumidas (45+ dias) + resumo mensal + InfinitePay recorrente

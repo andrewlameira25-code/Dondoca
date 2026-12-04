@@ -207,6 +207,7 @@ export interface CaixaResumo {
   data: string;
   totalConcluidos: number;
   totalGeral: number;
+  totalPrevisto?: number;
   porMetodo: {
     pix: number;
     dinheiro: number;
@@ -236,6 +237,21 @@ export async function fetchProBookings(
 ): Promise<{ data: string; agendamentos: ProBookingItem[] }> {
   const qs = data ? `?data=${encodeURIComponent(data)}` : '';
   return request(`/pro/agendamentos${qs}`, { method: 'GET' }, true);
+}
+
+export async function createManualBooking(payload: {
+  servicoId: string;
+  data: string;
+  hora: string;
+  nomeCliente: string;
+  whatsappCliente: string;
+  status?: 'confirmado' | 'pendente';
+}): Promise<{ agendamento: ProBookingItem }> {
+  return request(
+    '/pro/agendamentos/manual',
+    { method: 'POST', body: JSON.stringify(payload) },
+    true
+  );
 }
 
 export async function updateProBookingStatus(

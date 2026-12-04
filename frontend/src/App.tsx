@@ -10,7 +10,7 @@ const OnboardingPage = lazy(() =>
   import('./pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage }))
 );
 const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+  import('./features/painel/PainelPage').then((m) => ({ default: m.PainelPage }))
 );
 const SalesPageBuilder = lazy(() =>
   import('./pages/SalesPageBuilder').then((m) => ({ default: m.SalesPageBuilder }))

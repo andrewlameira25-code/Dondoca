@@ -6,6 +6,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 import { SalesPageBuilder } from './pages/SalesPageBuilder';
+import { ShareKitPage } from './pages/ShareKitPage';
 
 function HomePage() {
   return (
@@ -93,6 +94,7 @@ export function App() {
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/painel" element={<DashboardPage />} />
       <Route path="/painel/pagina" element={<SalesPageBuilder />} />
+      <Route path="/painel/divulgar" element={<ShareKitPage />} />
       <Route path="/m/:slug" element={<PublicProfilePage />} />
       <Route path="/agendamento/:token" element={<BookingTokenPage />} />
     </Routes>

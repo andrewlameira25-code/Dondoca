@@ -8,6 +8,7 @@ import {
   ExternalLink,
   LogOut,
   Plus,
+  QrCode,
   Settings,
   Sparkles,
   Trash2,
@@ -262,23 +263,33 @@ export function DashboardPage() {
       </header>
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-4">
-        <Link
-          to="/painel/pagina"
-          className="flex items-center justify-between rounded-2xl border border-brand-200 bg-gradient-to-r from-brand-50 to-white px-4 py-3 shadow-sm transition hover:border-brand-300"
-        >
-          <div className="flex items-center gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          <Link
+            to="/painel/pagina"
+            className="flex flex-col justify-between gap-2 rounded-2xl border border-brand-200 bg-gradient-to-br from-brand-50 to-white p-3 shadow-sm transition hover:border-brand-300"
+          >
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-600 text-white">
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-xs font-bold text-slate-900">Melhorar página de vendas</p>
-              <p className="text-[11px] text-slate-600">
-                Fotos, capa, portfólio, posição dos blocos e extras
-              </p>
+              <p className="text-xs font-bold text-slate-900">Melhorar página</p>
+              <p className="text-[11px] text-slate-600">Fotos, capa e blocos</p>
             </div>
-          </div>
-          <span className="text-xs font-semibold text-brand-700">Editar →</span>
-        </Link>
+          </Link>
+
+          <Link
+            to="/painel/divulgar"
+            className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-slate-300"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <QrCode className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-xs font-bold text-slate-900">QR & Cartão</p>
+              <p className="text-[11px] text-slate-600">Espelho e Status</p>
+            </div>
+          </Link>
+        </div>
 
         {errorMsg && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">

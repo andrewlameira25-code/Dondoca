@@ -16,7 +16,7 @@
 1. Acesse [render.com](https://render.com) → **New +** → **Blueprint** (ou **Web Service**) e selecione o repositório `andrewlameira25-code/Dondoca`.
    - O arquivo [`render.yaml`](../render.yaml) na raiz já preenche:
      - **Root Directory:** `backend`
-     - **Build Command:** `npm install && npm run build`
+     - **Build Command:** `npm install --include=dev && npm run build`
      - **Start Command:** `npm start`
      - **Health Check:** `/api/health`
 2. Configure as variáveis de ambiente:

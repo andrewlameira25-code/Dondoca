@@ -78,6 +78,7 @@ export function OnboardingPage() {
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [horarios, setHorarios] = useState<HorariosFuncionamento>({});
   const [bufferMin, setBufferMin] = useState<0 | 10 | 15 | 30>(0);
+  const [limiteCancelamentoHoras, setLimiteCancelamentoHoras] = useState<2 | 6 | 12 | 24>(6);
   const [modalidade, setModalidade] = useState<ModalidadeAtendimento>('espaco_proprio');
   const [taxaDeslocamento, setTaxaDeslocamento] = useState(0);
   const [chavePix, setChavePix] = useState('');
@@ -114,6 +115,7 @@ export function OnboardingPage() {
         );
         setHorarios(profissional.horariosFuncionamento || {});
         setBufferMin(profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0);
+        setLimiteCancelamentoHoras(profissional.configAgenda?.limiteCancelamentoHoras ?? 6);
         setModalidade(profissional.configAgenda?.modalidadeAtendimento ?? 'espaco_proprio');
         setTaxaDeslocamento(profissional.configAgenda?.taxaDeslocamento ?? 0);
         setChavePix(profissional.configAgenda?.chavePix ?? '');
@@ -207,11 +209,11 @@ export function OnboardingPage() {
         payload.horariosFuncionamento = horarios;
         payload.configAgenda = {
           ...(pro?.configAgenda || {
-            limiteCancelamentoHoras: 6,
             lembrete24hAtivo: false,
             faltasParaConfirmacao1h: 2,
             perguntasPreTriagem: []
           }),
+          limiteCancelamentoHoras,
           intervaloEntreAtendimentosMin: bufferMin,
           modalidadeAtendimento: modalidade,
           taxaDeslocamento: modalidade === 'espaco_proprio' ? 0 : taxaDeslocamento
@@ -224,10 +226,10 @@ export function OnboardingPage() {
         payload.onboardingConcluido = true;
         payload.configAgenda = {
           ...(pro?.configAgenda || {
-            limiteCancelamentoHoras: 6,
             lembrete24hAtivo: false,
             faltasParaConfirmacao1h: 2
           }),
+          limiteCancelamentoHoras,
           intervaloEntreAtendimentosMin: bufferMin,
           modalidadeAtendimento: modalidade,
           taxaDeslocamento: modalidade === 'espaco_proprio' ? 0 : taxaDeslocamento,
@@ -524,6 +526,34 @@ export function OnboardingPage() {
                     }`}
                   >
                     {min === 0 ? 'Sem pausa' : `${min} min`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Prazo limite de cancelamento pela cliente (RF12) */}
+            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2">
+              <div>
+                <label className="block text-xs font-bold text-[#1F1918]">
+                  Prazo mínimo para a cliente cancelar pelo link
+                </label>
+                <p className="text-[11px] text-[#635652]">
+                  Depois desse prazo, o cancelamento bloqueia e direciona ela para o seu WhatsApp.
+                </p>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {([2, 6, 12, 24] as const).map((horas) => (
+                  <button
+                    key={horas}
+                    type="button"
+                    onClick={() => setLimiteCancelamentoHoras(horas)}
+                    className={`rounded-lg border py-2 text-xs font-semibold ${
+                      limiteCancelamentoHoras === horas
+                        ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                        : 'border-[#EAE2DA] bg-white text-[#635652]'
+                    }`}
+                  >
+                    {horas}h antes
                   </button>
                 ))}
               </div>

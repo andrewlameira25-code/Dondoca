@@ -565,7 +565,7 @@ publicRouter.post('/agendamentos/:token/cancelar', async (req, res, next) => {
     if (agendamento.status === 'confirmado' && msRestantes < limiteHoras * 60 * 60 * 1000) {
       res.status(400).json({
         error: 'CANCEL_WINDOW_EXCEEDED',
-        message: `Cancelamentos pelo link só são permitidos até ${limiteHoras}h antes do horário. Avise a manicure no WhatsApp.`
+        message: `Cancelamentos pelo link só são permitidos até ${limiteHoras}h antes do horário. Avise a profissional no WhatsApp.`
       });
       return;
     }

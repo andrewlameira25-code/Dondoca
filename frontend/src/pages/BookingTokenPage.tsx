@@ -41,6 +41,7 @@ export function BookingTokenPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
+  const [cancelBlocked, setCancelBlocked] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
 
@@ -78,7 +79,14 @@ export function BookingTokenPage() {
       setFeedback(res.message);
       setBooking((prev) => (prev ? { ...prev, status: 'cancelado' } : prev));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Erro ao cancelar horário.');
+      if (err instanceof ApiError) {
+        setError(err.message);
+        if (err.code === 'CANCEL_WINDOW_EXCEEDED') {
+          setCancelBlocked(true);
+        }
+      } else {
+        setError('Erro ao cancelar horário.');
+      }
     } finally {
       setActionLoading(false);
     }
@@ -124,6 +132,20 @@ export function BookingTokenPage() {
         `Oi ${booking.profissional.nomeFantasia}! Segue o comprovante do sinal Pix (${formatCurrency(
           booking.sinalPix?.valor || 0
         )}) para meu horário de ${booking.servico.nome} em ${formatBelemDateTime(booking.dataHora)}.`
+      )}`
+    : null;
+
+  const limiteHoras = booking.profissional.limiteCancelamentoHoras ?? 6;
+  const msRestantes = new Date(booking.dataHora).getTime() - Date.now();
+  const dentroJanelaBloqueada =
+    booking.status === 'confirmado' && msRestantes < limiteHoras * 60 * 60 * 1000;
+  const mostrarWhatsappCancelamento = cancelBlocked || dentroJanelaBloqueada;
+
+  const whatsappCancelUrl = booking.profissional.whatsapp
+    ? `https://wa.me/${booking.profissional.whatsapp}?text=${encodeURIComponent(
+        `Oi ${booking.profissional.nomeFantasia}! Preciso cancelar ou reagendar meu horário de ${booking.servico.nome} (${formatBelemDateTime(
+          booking.dataHora
+        )}).`
       )}`
     : null;
 
@@ -257,16 +279,36 @@ export function BookingTokenPage() {
             </div>
           )}
 
-          {['pendente', 'confirmado'].includes(booking.status) && (
-            <button
-              type="button"
-              disabled={actionLoading}
-              onClick={handleCancel}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-red-200 bg-white py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
-            >
-              <XCircle className="h-4 w-4" aria-hidden="true" /> Cancelar agendamento
-            </button>
-          )}
+          {['pendente', 'confirmado'].includes(booking.status) &&
+            (mostrarWhatsappCancelamento ? (
+              <div className="space-y-2.5 rounded-xl border border-[#F5D0A9] bg-[#FEF6E7] p-3.5 text-center">
+                <p className="text-xs font-medium text-[#92400E]">
+                  Cancelamentos pelo link só são permitidos até{' '}
+                  <strong>{limiteHoras}h antes</strong> do horário. Avise{' '}
+                  <strong>{booking.profissional.nomeFantasia}</strong> direto no WhatsApp:
+                </p>
+                {whatsappCancelUrl && (
+                  <a
+                    href={whatsappCancelUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#177245] py-2.5 text-xs font-semibold text-white hover:bg-[#125a36]"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    Avisar {booking.profissional.nomeFantasia} no WhatsApp
+                  </a>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={handleCancel}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-red-200 bg-white py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+              >
+                <XCircle className="h-4 w-4" aria-hidden="true" /> Cancelar agendamento
+              </button>
+            ))}
 
           <div className="pt-2 text-center">
             <Link

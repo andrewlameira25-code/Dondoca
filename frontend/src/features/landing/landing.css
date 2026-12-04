@@ -1,0 +1,87 @@
+:root {
+  --dondoca-primaria: #b81d4e;
+  --dondoca-primaria-hover: #96143d;
+  --dondoca-primaria-ativa: #7a0f31;
+  --dondoca-primaria-suave: #fdf1f5;
+  --dondoca-secundaria: #c98a5b;
+  --dondoca-fundo: #faf7f4;
+  --dondoca-superficie: #ffffff;
+  --dondoca-borda: #eae2da;
+  --dondoca-texto: #1f1918;
+  --dondoca-texto-suave: #635652;
+  --dondoca-sucesso: #177245;
+  --dondoca-sucesso-suave: #ebf7f0;
+  --dondoca-alerta: #b45309;
+  --dondoca-alerta-suave: #fef6e7;
+}
+
+.dondoca-landing {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--dondoca-fundo);
+  color: var(--dondoca-texto);
+  line-height: 1.55;
+}
+
+.dondoca-titulo {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+
+/* Botão primário com raio menor (6px) para contraste visual com cards (16px) */
+.dondoca-cta-primario {
+  background-color: var(--dondoca-primaria);
+  color: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(184, 29, 78, 0.22), 0 8px 20px rgba(184, 29, 78, 0.14);
+  transition: background-color 160ms ease, transform 140ms ease, box-shadow 160ms ease;
+}
+
+.dondoca-cta-primario:hover {
+  background-color: var(--dondoca-primaria-hover);
+  box-shadow: 0 4px 10px rgba(184, 29, 78, 0.28), 0 12px 24px rgba(184, 29, 78, 0.18);
+}
+
+.dondoca-cta-primario:active {
+  background-color: var(--dondoca-primaria-ativa);
+  transform: translateY(1px);
+}
+
+.dondoca-cta-primario:focus-visible,
+.dondoca-cta-secundario:focus-visible,
+.dondoca-foco:focus-visible {
+  outline: 3px solid var(--dondoca-primaria);
+  outline-offset: 2px;
+}
+
+.dondoca-cta-secundario {
+  background-color: var(--dondoca-superficie);
+  color: var(--dondoca-texto);
+  border: 1px solid var(--dondoca-borda);
+  border-radius: 6px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.dondoca-cta-secundario:hover {
+  border-color: var(--dondoca-texto-suave);
+  background-color: #f5efe9;
+}
+
+.dondoca-card-editorial {
+  background-color: var(--dondoca-superficie);
+  border: 1px solid var(--dondoca-borda);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(31, 25, 24, 0.04), 0 8px 24px rgba(31, 25, 24, 0.04);
+}
+
+.dondoca-mockup-celular {
+  background-color: var(--dondoca-superficie);
+  border: 6px solid #1f1918;
+  border-radius: 28px;
+  box-shadow: 0 24px 48px rgba(31, 25, 24, 0.14), 0 4px 12px rgba(31, 25, 24, 0.08);
+}
+
+/* Range input estilizado na cor primária da marca */
+.dondoca-slider {
+  accent-color: var(--dondoca-primaria);
+}

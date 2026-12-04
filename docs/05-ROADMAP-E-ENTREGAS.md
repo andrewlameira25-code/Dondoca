@@ -49,6 +49,7 @@
 - [x] Construtor "Melhorar página de vendas" (`/painel/pagina`): 6 paletas, foto de perfil/capa, estilos de cabeçalho, portfólio (12 fotos Trial/Pro, 5 Free) com compressão 3G, reordenação/ocultação de blocos, CTA personalizado, Instagram/WhatsApp, formas de pagamento e avisos
 - [x] QR Code em PNG + impressão/PDF para espelho + Cartão Digital 1080×1920 para Status do WhatsApp (`/painel/divulgar`)
 - [x] Preparação Deploy Beta (`frontend/vercel.json`, `render.yaml`, `docs/06-DEPLOY-BETA.md`)
+- [x] Landing Page de alta conversão na raiz (`/`): identidade Framboesa Verniz + Fraunces/Plus Jakarta Sans, preview interativo de celular com link ao vivo, simulador de prejuízo com faltas, comparativo assimétrico, FAQ acessível WCAG AA e lazy loading de rotas internas
 - [ ] Avaliações 1–5 estrelas com filtro automático + denúncia
 - [ ] Lista de espera + aviso de atraso em massa + modo férias
 - [ ] Clientes sumidas (45+ dias) + resumo mensal + InfinitePay recorrente

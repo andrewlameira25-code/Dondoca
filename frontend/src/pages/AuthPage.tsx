@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, loginPro, registerPro, setToken } from '../lib/api';
 
 interface AuthPageProps {
@@ -8,10 +8,11 @@ interface AuthPageProps {
 
 export function AuthPage({ mode }: AuthPageProps) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const isRegister = mode === 'register';
 
   const [nome, setNome] = useState('');
-  const [nomeFantasia, setNomeFantasia] = useState('');
+  const [nomeFantasia, setNomeFantasia] = useState(() => searchParams.get('espaco') || '');
   const [bairro, setBairro] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [senha, setSenha] = useState('');

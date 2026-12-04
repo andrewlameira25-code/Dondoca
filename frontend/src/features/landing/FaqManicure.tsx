@@ -1,0 +1,79 @@
+import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+
+const PERGUNTAS = [
+  {
+    id: 'cliente-baixa-app',
+    pergunta: 'Minha cliente precisa baixar algum aplicativo ou criar senha?',
+    resposta:
+      'Não! Ela abre o seu link direto no navegador do celular (mesmo em 3G), escolhe o serviço, vê os horários livres e digita só o nome e o WhatsApp. Leva menos de 30 segundos.'
+  },
+  {
+    id: 'cartao-no-teste',
+    pergunta: 'Preciso cadastrar cartão de crédito para testar os 14 dias grátis?',
+    resposta:
+      'De jeito nenhum. Você cria sua página hoje sem cartão. No 11º dia a gente te mostra quantos agendamentos você movimentou e você decide se quer continuar por R$ 10/mês no Pix.'
+  },
+  {
+    id: 'comissao',
+    pergunta: 'Vocês cobram comissão em cima dos meus atendimentos?',
+    resposta:
+      'Zero comissão. 100% do que você recebe no Pix, dinheiro ou cartão fica com você. A mensalidade é R$ 10 fixos por mês, não importa se você atender 20 ou 200 clientes.'
+  },
+  {
+    id: 'dados-carteira',
+    pergunta: 'E se eu não quiser continuar depois? Perco minhas clientes?',
+    resposta:
+      'Nunca. Seus dados e sua carteira de clientes são seus (LGPD). Você pode exportar tudo em 1 clique a qualquer momento, e sua conta pode continuar no plano Free limitado.'
+  }
+];
+
+export function FaqManicure() {
+  const [abertaId, setAbertaId] = useState<string | null>(PERGUNTAS[0].id);
+
+  return (
+    <section aria-labelledby="titulo-faq" className="space-y-5">
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#C98A5B]">
+          Dúvidas sinceras
+        </p>
+        <h2 id="titulo-faq" className="dondoca-titulo text-2xl font-bold sm:text-3xl">
+          Antes de começar, sem letras miúdas
+        </h2>
+      </div>
+
+      <div className="space-y-2.5">
+        {PERGUNTAS.map((item) => {
+          const aberta = abertaId === item.id;
+          return (
+            <div key={item.id} className="dondoca-card-editorial overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={aberta}
+                aria-controls={`resposta-${item.id}`}
+                onClick={() => setAbertaId(aberta ? null : item.id)}
+                className="dondoca-foco flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-[#1F1918]"
+              >
+                <span>{item.pergunta}</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[#635652] transition-transform duration-200 ${
+                    aberta ? 'rotate-180 text-[#B81D4E]' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+              {aberta && (
+                <div
+                  id={`resposta-${item.id}`}
+                  className="border-t border-[#F1EAE3] px-5 py-3.5 text-sm text-[#635652]"
+                >
+                  {item.resposta}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

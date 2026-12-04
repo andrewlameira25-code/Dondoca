@@ -15,12 +15,15 @@ Representa a manicure (inquilino/tenant).
 | `slugsAnteriores` | String[] | Não | Permite redirect 301 (RNF08) |
 | `whatsapp` | String | Sim | Único, formato E.164 (`5591999999999`) |
 | `senhaHash` | String | Sim | Hash bcrypt (`select: false`) |
-| `fotoUrl` | String | Não | URL otimizada |
+| `fotoUrl` | String | Não | URL ou imagem comprimida (WebP/JPEG) |
+| `capaUrl` | String | Não | Banner de capa da página de vendas |
 | `bio` | String | Não | Máx. 240 caracteres |
 | `especialidades` | String[] | Não | Ex.: `["gel", "fibra", "pe_e_mao"]` |
 | `bairro` | String | Sim | Ex.: `"Coqueiro"` |
 | `rua` | String | Não | Opcional |
-| `temaCor` | String | Sim | Default `"rose"` (6 paletas na Fase 2) |
+| `temaCor` | String | Sim | Default `"rose"` (6 paletas) |
+| `portfolio` | `[{ imagemUrl, legenda? }]` | Não | Até 12 fotos (Trial/Pro) ou 5 fotos (Free) |
+| `paginaConfig` | Object | Sim | `{ estiloCabecalho, formatoFoto, chamadaTopo, textoBotaoAgendar, instagram, mostrarBotaoWhatsapp, formasPagamento[], avisoImportante, ordemBlocos[], blocosOcultos[] }` |
 | `servicos` | `ServicoSubSchema[]` | Sim | Embutido: `{ _id, nome, duracaoMin, preco, ativo, ordem }` |
 | `horariosFuncionamento` | Map/Object | Sim | Dias `0..6`: `{ ativo, inicio, fim, almocoInicio?, almocoFim? }` |
 | `configAgenda` | Object | Sim | `{ limiteCancelamentoHoras: 2\|6\|12\|24, lembrete24hAtivo: false, faltasParaConfirmacao1h: 2, modoAusenteAte?: Date }` |

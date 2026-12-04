@@ -509,6 +509,13 @@ export function OnboardingPage() {
               </a>
 
               <Link
+                to="/painel/pagina"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-brand-300 bg-brand-50 py-3 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+              >
+                ✨ Melhorar minha página de vendas (fotos e layout)
+              </Link>
+
+              <Link
                 to="/painel"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white hover:bg-slate-800"
               >

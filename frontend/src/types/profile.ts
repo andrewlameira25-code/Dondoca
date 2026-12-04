@@ -19,6 +19,55 @@ export type HorariosFuncionamento = Record<string, HorarioDia>;
 
 export type TemaCor = 'rose' | 'lavender' | 'emerald' | 'amber' | 'slate' | 'coral';
 
+export type BlocoPagina =
+  | 'especialidades'
+  | 'servicos'
+  | 'portfolio'
+  | 'pagamento'
+  | 'aviso'
+  | 'horarios';
+
+export interface PortfolioItem {
+  _id?: string;
+  imagemUrl: string;
+  legenda?: string;
+}
+
+export interface PaginaConfig {
+  estiloCabecalho: 'classico' | 'capa' | 'minimal';
+  formatoFoto: 'redondo' | 'quadrado';
+  chamadaTopo: string;
+  textoBotaoAgendar: string;
+  instagram: string;
+  mostrarBotaoWhatsapp: boolean;
+  formasPagamento: ('pix' | 'dinheiro' | 'cartao')[];
+  avisoImportante: string;
+  ordemBlocos: BlocoPagina[];
+  blocosOcultos: BlocoPagina[];
+}
+
+export const DEFAULT_PAGINA_CONFIG: PaginaConfig = {
+  estiloCabecalho: 'classico',
+  formatoFoto: 'redondo',
+  chamadaTopo: '',
+  textoBotaoAgendar: 'Agendar',
+  instagram: '',
+  mostrarBotaoWhatsapp: true,
+  formasPagamento: ['pix', 'dinheiro'],
+  avisoImportante: '',
+  ordemBlocos: ['especialidades', 'servicos', 'portfolio', 'pagamento', 'aviso', 'horarios'],
+  blocosOcultos: []
+};
+
+export const BLOCOS_LABELS: Record<BlocoPagina, { titulo: string; descricao: string }> = {
+  especialidades: { titulo: 'Especialidades', descricao: 'Tags dos seus diferenciais (Gel, Fibra, etc.)' },
+  servicos: { titulo: 'Lista de Serviços', descricao: 'Preços, duração e botão de agendar' },
+  portfolio: { titulo: 'Galeria de Portfólio', descricao: 'Fotos reais dos seus trabalhos' },
+  pagamento: { titulo: 'Formas de Pagamento', descricao: 'Selos de Pix, Dinheiro e Cartão' },
+  aviso: { titulo: 'Avisos e Regras', descricao: 'Tolerância de atraso ou orientações' },
+  horarios: { titulo: 'Horários de Atendimento', descricao: 'Dias e horários de funcionamento' }
+};
+
 export interface Profissional {
   _id: string;
   nome: string;
@@ -27,11 +76,14 @@ export interface Profissional {
   slugTravado: boolean;
   whatsapp: string;
   fotoUrl?: string;
+  capaUrl?: string;
   bio?: string;
   especialidades: string[];
   bairro: string;
   rua?: string;
   temaCor: TemaCor;
+  portfolio?: PortfolioItem[];
+  paginaConfig?: PaginaConfig;
   servicos: Servico[];
   horariosFuncionamento: HorariosFuncionamento;
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
@@ -46,6 +98,7 @@ export interface PublicProfissional {
   nomeFantasia: string;
   slug: string;
   fotoUrl?: string;
+  capaUrl?: string;
   bio?: string;
   especialidades: string[];
   bairro: string;
@@ -55,6 +108,9 @@ export interface PublicProfissional {
   notaMedia: number;
   totalAvaliacoes: number;
   servicos: Servico[];
+  portfolio: PortfolioItem[];
+  paginaConfig: PaginaConfig;
+  whatsappPublico?: string | null;
   horariosFuncionamento: HorariosFuncionamento;
   modoAusenteAte?: string | null;
 }

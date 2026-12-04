@@ -19,6 +19,57 @@ export interface IHorarioDia {
 
 export type HorariosFuncionamento = Record<string, IHorarioDia>;
 
+export type BlocoPagina =
+  | 'especialidades'
+  | 'servicos'
+  | 'portfolio'
+  | 'pagamento'
+  | 'aviso'
+  | 'horarios';
+
+export interface IPortfolioItem {
+  _id?: Types.ObjectId;
+  imagemUrl: string;
+  legenda?: string;
+}
+
+export interface IPaginaConfig {
+  estiloCabecalho: 'classico' | 'capa' | 'minimal';
+  formatoFoto: 'redondo' | 'quadrado';
+  chamadaTopo: string;
+  textoBotaoAgendar: string;
+  instagram: string;
+  mostrarBotaoWhatsapp: boolean;
+  formasPagamento: ('pix' | 'dinheiro' | 'cartao')[];
+  avisoImportante: string;
+  ordemBlocos: BlocoPagina[];
+  blocosOcultos: BlocoPagina[];
+}
+
+export const DEFAULT_ORDEM_BLOCOS: BlocoPagina[] = [
+  'especialidades',
+  'servicos',
+  'portfolio',
+  'pagamento',
+  'aviso',
+  'horarios'
+];
+
+export function getDefaultPaginaConfig(): IPaginaConfig {
+  return {
+    estiloCabecalho: 'classico',
+    formatoFoto: 'redondo',
+    chamadaTopo: '',
+    textoBotaoAgendar: 'Agendar',
+    instagram: '',
+    mostrarBotaoWhatsapp: true,
+    formasPagamento: ['pix', 'dinheiro'],
+    avisoImportante: '',
+    ordemBlocos: [...DEFAULT_ORDEM_BLOCOS],
+    blocosOcultos: []
+  };
+}
+
 export interface IProfissional extends Document {
   nome: string;
   nomeFantasia: string;
@@ -28,11 +79,14 @@ export interface IProfissional extends Document {
   whatsapp: string;
   senhaHash: string;
   fotoUrl?: string;
+  capaUrl?: string;
   bio?: string;
   especialidades: string[];
   bairro: string;
   rua?: string;
   temaCor: 'rose' | 'lavender' | 'emerald' | 'amber' | 'slate' | 'coral';
+  portfolio: IPortfolioItem[];
+  paginaConfig: IPaginaConfig;
   servicos: IServico[];
   horariosFuncionamento: HorariosFuncionamento;
   configAgenda: {
@@ -93,6 +147,7 @@ const ProfissionalSchema = new Schema<IProfissional>(
     whatsapp: { type: String, required: true, unique: true, trim: true, index: true },
     senhaHash: { type: String, required: true, select: false },
     fotoUrl: { type: String, trim: true },
+    capaUrl: { type: String, trim: true },
     bio: { type: String, trim: true, maxlength: 240, default: '' },
     especialidades: { type: [String], default: [] },
     bairro: { type: String, required: true, trim: true, maxlength: 80 },
@@ -101,6 +156,19 @@ const ProfissionalSchema = new Schema<IProfissional>(
       type: String,
       enum: ['rose', 'lavender', 'emerald', 'amber', 'slate', 'coral'],
       default: 'rose'
+    },
+    portfolio: {
+      type: [
+        {
+          imagemUrl: { type: String, required: true },
+          legenda: { type: String, trim: true, maxlength: 80, default: '' }
+        }
+      ],
+      default: []
+    },
+    paginaConfig: {
+      type: Schema.Types.Mixed,
+      default: getDefaultPaginaConfig
     },
     servicos: { type: [ServicoSchema], default: [] },
     horariosFuncionamento: {

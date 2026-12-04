@@ -5,7 +5,7 @@ import { env } from '../config/env';
 import { AgendamentoModel } from '../models/Agendamento';
 import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
-import { ProfissionalModel } from '../models/Profissional';
+import { getDefaultPaginaConfig, ProfissionalModel } from '../models/Profissional';
 import {
   calculateAvailableSlots,
   formatBelemDateTimePtBR,
@@ -70,11 +70,19 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
       .filter((s) => s.ativo)
       .sort((a, b) => a.ordem - b.ordem);
 
+    const paginaConfig = {
+      ...getDefaultPaginaConfig(),
+      ...(profissional.paginaConfig || {})
+    };
+
+    const maxPhotos = profissional.statusAssinatura === 'free' ? 5 : 12;
+
     res.json({
       profissional: {
         nomeFantasia: profissional.nomeFantasia,
         slug: profissional.slug,
         fotoUrl: profissional.fotoUrl,
+        capaUrl: profissional.capaUrl,
         bio: profissional.bio,
         especialidades: profissional.especialidades,
         bairro: profissional.bairro,
@@ -84,6 +92,9 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
         notaMedia: profissional.notaMedia,
         totalAvaliacoes: profissional.totalAvaliacoes,
         servicos: servicosAtivos,
+        portfolio: (profissional.portfolio || []).slice(0, maxPhotos),
+        paginaConfig,
+        whatsappPublico: paginaConfig.mostrarBotaoWhatsapp ? profissional.whatsapp : null,
         horariosFuncionamento: profissional.horariosFuncionamento,
         modoAusenteAte: profissional.configAgenda?.modoAusenteAte ?? null
       }

@@ -5,6 +5,7 @@ import { BookingTokenPage } from './pages/BookingTokenPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
+import { SalesPageBuilder } from './pages/SalesPageBuilder';
 
 function HomePage() {
   return (
@@ -91,6 +92,7 @@ export function App() {
       <Route path="/entrar" element={<AuthPage mode="login" />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/painel" element={<DashboardPage />} />
+      <Route path="/painel/pagina" element={<SalesPageBuilder />} />
       <Route path="/m/:slug" element={<PublicProfilePage />} />
       <Route path="/agendamento/:token" element={<BookingTokenPage />} />
     </Routes>

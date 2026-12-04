@@ -2,7 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth';
 import { MensagemLogModel } from '../models/MensagemLog';
-import { ProfissionalModel } from '../models/Profissional';
+import {
+  BlocoPagina,
+  getDefaultPaginaConfig,
+  ProfissionalModel
+} from '../models/Profissional';
 import { slugify } from '../utils/slug';
 import { proPanelRouter } from './pro-panel.routes';
 
@@ -10,6 +14,47 @@ export const proRouter = Router();
 
 proRouter.use(requireAuth);
 proRouter.use(proPanelRouter);
+
+const imageStringSchema = z
+  .string()
+  .trim()
+  .max(450_000, 'Imagem muito pesada. Escolha uma foto menor.')
+  .refine(
+    (val) =>
+      val === '' ||
+      val.startsWith('http://') ||
+      val.startsWith('https://') ||
+      val.startsWith('data:image/'),
+    'Formato de imagem inválido.'
+  );
+
+const blocoPaginaEnum = z.enum([
+  'especialidades',
+  'servicos',
+  'portfolio',
+  'pagamento',
+  'aviso',
+  'horarios'
+]);
+
+const portfolioItemSchema = z.object({
+  _id: z.string().optional(),
+  imagemUrl: imageStringSchema.refine((v) => v.length > 0, 'Imagem obrigatória'),
+  legenda: z.string().trim().max(80).optional().default('')
+});
+
+const paginaConfigSchema = z.object({
+  estiloCabecalho: z.enum(['classico', 'capa', 'minimal']).optional(),
+  formatoFoto: z.enum(['redondo', 'quadrado']).optional(),
+  chamadaTopo: z.string().trim().max(120).optional(),
+  textoBotaoAgendar: z.string().trim().min(2).max(28).optional(),
+  instagram: z.string().trim().max(60).optional(),
+  mostrarBotaoWhatsapp: z.boolean().optional(),
+  formasPagamento: z.array(z.enum(['pix', 'dinheiro', 'cartao'])).max(3).optional(),
+  avisoImportante: z.string().trim().max(260).optional(),
+  ordemBlocos: z.array(blocoPaginaEnum).min(1).max(6).optional(),
+  blocosOcultos: z.array(blocoPaginaEnum).max(6).optional()
+});
 
 const servicoSchema = z.object({
   _id: z.string().optional(),
@@ -33,12 +78,15 @@ const updateProfileSchema = z.object({
   nomeFantasia: z.string().trim().min(2).max(100).optional(),
   slug: z.string().trim().min(3).max(48).optional(),
   travarSlug: z.boolean().optional(),
-  fotoUrl: z.string().trim().url().optional().or(z.literal('')),
+  fotoUrl: imageStringSchema.optional(),
+  capaUrl: imageStringSchema.optional(),
   bio: z.string().trim().max(240).optional(),
   especialidades: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   bairro: z.string().trim().min(2).max(80).optional(),
   rua: z.string().trim().max(120).optional(),
   temaCor: z.enum(['rose', 'lavender', 'emerald', 'amber', 'slate', 'coral']).optional(),
+  portfolio: z.array(portfolioItemSchema).max(12).optional(),
+  paginaConfig: paginaConfigSchema.optional(),
   servicos: z.array(servicoSchema).max(40).optional(),
   horariosFuncionamento: z.record(z.enum(['0', '1', '2', '3', '4', '5', '6']), horarioDiaSchema).optional(),
   onboardingConcluido: z.boolean().optional(),
@@ -118,11 +166,41 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
     if (data.nome !== undefined) profissional.nome = data.nome;
     if (data.nomeFantasia !== undefined) profissional.nomeFantasia = data.nomeFantasia;
     if (data.fotoUrl !== undefined) profissional.fotoUrl = data.fotoUrl || undefined;
+    if (data.capaUrl !== undefined) profissional.capaUrl = data.capaUrl || undefined;
     if (data.bio !== undefined) profissional.bio = data.bio;
     if (data.especialidades !== undefined) profissional.especialidades = data.especialidades;
     if (data.bairro !== undefined) profissional.bairro = data.bairro;
     if (data.rua !== undefined) profissional.rua = data.rua;
     if (data.temaCor !== undefined) profissional.temaCor = data.temaCor;
+
+    if (data.portfolio !== undefined) {
+      const maxPhotos = profissional.statusAssinatura === 'free' ? 5 : 12;
+      if (data.portfolio.length > maxPhotos) {
+        res.status(403).json({
+          error: 'PORTFOLIO_LIMIT_REACHED',
+          message: `Seu plano atual permite até ${maxPhotos} fotos no portfólio.`
+        });
+        return;
+      }
+      profissional.portfolio = data.portfolio.map((item) => ({
+        imagemUrl: item.imagemUrl,
+        legenda: item.legenda || ''
+      }));
+    }
+
+    if (data.paginaConfig !== undefined) {
+      const currentConfig = {
+        ...getDefaultPaginaConfig(),
+        ...(profissional.paginaConfig || {})
+      };
+      profissional.paginaConfig = {
+        ...currentConfig,
+        ...data.paginaConfig,
+        ordemBlocos: (data.paginaConfig.ordemBlocos as BlocoPagina[] | undefined) ?? currentConfig.ordemBlocos,
+        blocosOcultos: (data.paginaConfig.blocosOcultos as BlocoPagina[] | undefined) ?? currentConfig.blocosOcultos
+      };
+      profissional.markModified('paginaConfig');
+    }
     if (data.servicos !== undefined) {
       profissional.servicos = data.servicos.map((s, idx) => ({
         nome: s.nome,

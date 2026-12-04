@@ -1,10 +1,24 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
+export type CategoriaProfissional =
+  | 'manicure'
+  | 'cabelo'
+  | 'trancista'
+  | 'estetica'
+  | 'massoterapia'
+  | 'sobrancelha_cilios'
+  | 'maquiagem'
+  | 'depilacao'
+  | 'outros';
+
+export type ModalidadeAtendimento = 'espaco_proprio' | 'domicilio' | 'ambos';
+
 export interface IServico {
   _id?: Types.ObjectId;
   nome: string;
   duracaoMin: number;
   preco: number;
+  sinalPixValor?: number;
   ativo: boolean;
   ordem: number;
 }
@@ -73,6 +87,7 @@ export function getDefaultPaginaConfig(): IPaginaConfig {
 export interface IProfissional extends Document {
   nome: string;
   nomeFantasia: string;
+  categoria: CategoriaProfissional;
   slug: string;
   slugTravado: boolean;
   slugsAnteriores: string[];
@@ -93,6 +108,11 @@ export interface IProfissional extends Document {
     limiteCancelamentoHoras: 2 | 6 | 12 | 24;
     lembrete24hAtivo: boolean;
     faltasParaConfirmacao1h: number;
+    intervaloEntreAtendimentosMin: 0 | 10 | 15 | 30;
+    modalidadeAtendimento: ModalidadeAtendimento;
+    taxaDeslocamento?: number;
+    chavePix?: string;
+    perguntasPreTriagem: string[];
     modoAusenteAte?: Date;
   };
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
@@ -129,8 +149,9 @@ export function getDefaultHorarios(): HorariosFuncionamento {
 const ServicoSchema = new Schema<IServico>(
   {
     nome: { type: String, required: true, trim: true, maxlength: 80 },
-    duracaoMin: { type: Number, required: true, min: 15, max: 360 },
+    duracaoMin: { type: Number, required: true, min: 15, max: 480 },
     preco: { type: Number, required: true, min: 0 },
+    sinalPixValor: { type: Number, min: 0, default: 0 },
     ativo: { type: Boolean, default: true },
     ordem: { type: Number, default: 0 }
   },
@@ -141,6 +162,22 @@ const ProfissionalSchema = new Schema<IProfissional>(
   {
     nome: { type: String, required: true, trim: true, maxlength: 100 },
     nomeFantasia: { type: String, required: true, trim: true, maxlength: 100 },
+    categoria: {
+      type: String,
+      enum: [
+        'manicure',
+        'cabelo',
+        'trancista',
+        'estetica',
+        'massoterapia',
+        'sobrancelha_cilios',
+        'maquiagem',
+        'depilacao',
+        'outros'
+      ],
+      default: 'manicure',
+      index: true
+    },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     slugTravado: { type: Boolean, default: false },
     slugsAnteriores: { type: [String], default: [], index: true },
@@ -179,6 +216,15 @@ const ProfissionalSchema = new Schema<IProfissional>(
       limiteCancelamentoHoras: { type: Number, enum: [2, 6, 12, 24], default: 6 },
       lembrete24hAtivo: { type: Boolean, default: false },
       faltasParaConfirmacao1h: { type: Number, default: 2, min: 1, max: 5 },
+      intervaloEntreAtendimentosMin: { type: Number, enum: [0, 10, 15, 30], default: 0 },
+      modalidadeAtendimento: {
+        type: String,
+        enum: ['espaco_proprio', 'domicilio', 'ambos'],
+        default: 'espaco_proprio'
+      },
+      taxaDeslocamento: { type: Number, min: 0, default: 0 },
+      chavePix: { type: String, trim: true, maxlength: 140, default: '' },
+      perguntasPreTriagem: { type: [String], default: [] },
       modoAusenteAte: { type: Date }
     },
     statusAssinatura: {

@@ -1,11 +1,22 @@
 import { ArrowRight, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { CATEGORIAS_CATALOGO, CategoriaProfissional } from '../../data/categorias';
 
 interface VitrineCelularPreviewProps {
+  categoria: CategoriaProfissional;
+  onChangeCategoria: (cat: CategoriaProfissional) => void;
   nomeEspaco: string;
   onChangeNomeEspaco: (valor: string) => void;
 }
+
+const CATEGORIAS_DESTAQUE: { id: CategoriaProfissional; curto: string }[] = [
+  { id: 'manicure', curto: 'Manicure' },
+  { id: 'trancista', curto: 'Trancista' },
+  { id: 'cabelo', curto: 'Cabelo' },
+  { id: 'estetica', curto: 'Estética' },
+  { id: 'massoterapia', curto: 'Massoterapia' }
+];
 
 function gerarSlugPreview(texto: string): string {
   const limpo = texto
@@ -15,14 +26,25 @@ function gerarSlugPreview(texto: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 30);
-  return limpo || 'ana-unhas';
+  return limpo || 'seu-espaco';
+}
+
+function formatDuracaoCurta(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m}min`;
+  if (m === 0) return `${h}h`;
+  return `${h}h${m}`;
 }
 
 export function VitrineCelularPreview({
+  categoria,
+  onChangeCategoria,
   nomeEspaco,
   onChangeNomeEspaco
 }: VitrineCelularPreviewProps) {
-  const nomeExibido = nomeEspaco.trim() || 'Ana Unhas';
+  const preset = CATEGORIAS_CATALOGO[categoria] || CATEGORIAS_CATALOGO.manicure;
+  const nomeExibido = nomeEspaco.trim() || preset.nomeExemplo;
   const slugGerado = useMemo(() => gerarSlugPreview(nomeExibido), [nomeExibido]);
   const iniciais = useMemo(
     () =>
@@ -36,20 +58,37 @@ export function VitrineCelularPreview({
     [nomeExibido]
   );
 
-  const cadastroUrl = nomeEspaco.trim()
-    ? `/cadastro?espaco=${encodeURIComponent(nomeEspaco.trim())}`
-    : '/cadastro';
+  const cadastroUrl = `/cadastro?categoria=${categoria}${
+    nomeEspaco.trim() ? `&espaco=${encodeURIComponent(nomeEspaco.trim())}` : ''
+  }`;
 
   return (
     <div className="relative mx-auto w-full max-w-[360px]">
-      {/* Campo interativo para a manicure ver o próprio link nascer ao vivo */}
-      <div className="dondoca-card-editorial mb-4 p-3.5">
+      {/* Seletor rápido de área + nome do espaço */}
+      <div className="dondoca-card-editorial mb-4 space-y-2.5 p-3.5">
+        <div className="flex flex-wrap gap-1">
+          {CATEGORIAS_DESTAQUE.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => onChangeCategoria(cat.id)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                categoria === cat.id
+                  ? 'bg-[#B81D4E] text-white'
+                  : 'bg-[#FAF7F4] text-[#635652] hover:bg-[#F4EEE8]'
+              }`}
+            >
+              {cat.curto}
+            </button>
+          ))}
+        </div>
+
         <label
           htmlFor="simulador-nome-espaco"
-          className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#635652]"
+          className="flex items-center gap-1.5 text-xs font-semibold text-[#635652]"
         >
           <Sparkles className="h-3.5 w-3.5 text-[#B81D4E]" aria-hidden="true" />
-          Teste agora: digite o nome do seu espaço
+          Digite o nome do seu negócio:
         </label>
         <input
           id="simulador-nome-espaco"
@@ -57,18 +96,16 @@ export function VitrineCelularPreview({
           maxLength={40}
           value={nomeEspaco}
           onChange={(e) => onChangeNomeEspaco(e.target.value)}
-          placeholder="Ex: Studio Carla, Bia Fibra..."
+          placeholder={`Ex: ${preset.nomeExemplo}...`}
           className="dondoca-foco w-full rounded-md border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-sm font-medium text-[#1F1918] placeholder:text-[#8E817C]"
         />
-        <p className="mt-1.5 truncate font-mono text-[11px] text-[#635652]" aria-live="polite">
-          Seu link ficará:{' '}
-          <strong className="text-[#B81D4E]">dondocca.vercel.app/m/{slugGerado}</strong>
+        <p className="truncate font-mono text-[11px] text-[#635652]" aria-live="polite">
+          Seu link: <strong className="text-[#B81D4E]">dondocca.vercel.app/m/{slugGerado}</strong>
         </p>
       </div>
 
-      {/* Mockup do celular com a página real da manicure */}
+      {/* Mockup do celular */}
       <div className="dondoca-mockup-celular overflow-hidden">
-        {/* Barra do navegador */}
         <div className="flex items-center justify-between border-b border-[#EAE2DA] bg-[#FAF7F4] px-4 py-2 text-[11px] text-[#635652]">
           <span className="truncate font-mono">dondocca.vercel.app/m/{slugGerado}</span>
           <span className="rounded bg-[#EBF7F0] px-1.5 py-0.5 text-[10px] font-semibold text-[#177245]">
@@ -76,30 +113,26 @@ export function VitrineCelularPreview({
           </span>
         </div>
 
-        {/* Topo da página da manicure */}
         <div className="bg-gradient-to-br from-[#B81D4E] to-[#8F153C] px-4 pb-6 pt-5 text-center text-white">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/40 bg-white/20 text-lg font-bold">
             {iniciais}
           </div>
           <p className="dondoca-titulo mt-2 text-lg font-bold text-white">{nomeExibido}</p>
-          <p className="text-[11px] text-white/85">Atendimento com hora marcada • Pix e Cartão</p>
+          <p className="text-[11px] text-white/85">{preset.label} • Hora marcada</p>
         </div>
 
-        {/* Lista de serviços */}
         <div className="space-y-2.5 bg-[#FAF7F4] p-3.5">
-          {[
-            { servico: 'Pé e Mão Tradicional', tempo: '1h', valor: 'R$ 45' },
-            { servico: 'Alongamento em Fibra', tempo: '2h', valor: 'R$ 130' }
-          ].map((item) => (
+          {preset.servicosRapidos.slice(0, 2).map((item) => (
             <div
-              key={item.servico}
+              key={item.nome}
               className="flex items-center justify-between rounded-xl border border-[#EAE2DA] bg-white px-3 py-2.5"
             >
               <div>
-                <p className="text-xs font-semibold text-[#1F1918]">{item.servico}</p>
+                <p className="text-xs font-semibold text-[#1F1918]">{item.nome}</p>
                 <p className="inline-flex items-center gap-1 text-[11px] text-[#635652]">
-                  <Clock className="h-3 w-3" aria-hidden="true" /> {item.tempo} •{' '}
-                  <strong className="text-[#1F1918]">{item.valor}</strong>
+                  <Clock className="h-3 w-3" aria-hidden="true" />{' '}
+                  {formatDuracaoCurta(item.duracaoMin)} •{' '}
+                  <strong className="text-[#1F1918]">R$ {item.preco}</strong>
                 </p>
               </div>
               <span className="rounded-md bg-[#B81D4E] px-2.5 py-1 text-[11px] font-semibold text-white">
@@ -108,7 +141,6 @@ export function VitrineCelularPreview({
             </div>
           ))}
 
-          {/* Notificação realista do WhatsApp chegando sozinha */}
           <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] p-3">
             <div className="flex items-center justify-between text-[10px] font-semibold text-[#177245]">
               <span className="inline-flex items-center gap-1">
@@ -125,7 +157,6 @@ export function VitrineCelularPreview({
         </div>
       </div>
 
-      {/* CTA rápido abaixo do preview quando ela personalizou o nome */}
       {nomeEspaco.trim().length >= 2 && (
         <div className="mt-3 text-center">
           <Link

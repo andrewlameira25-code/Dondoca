@@ -24,9 +24,10 @@ Representa a manicure (inquilino/tenant).
 | `temaCor` | String | Sim | Default `"rose"` (6 paletas) |
 | `portfolio` | `[{ imagemUrl, legenda? }]` | Não | Até 12 fotos (Trial/Pro) ou 5 fotos (Free) |
 | `paginaConfig` | Object | Sim | `{ estiloCabecalho, formatoFoto, chamadaTopo, textoBotaoAgendar, instagram, mostrarBotaoWhatsapp, formasPagamento[], avisoImportante, ordemBlocos[], blocosOcultos[] }` |
-| `servicos` | `ServicoSubSchema[]` | Sim | Embutido: `{ _id, nome, duracaoMin, preco, ativo, ordem }` |
+| `servicos` | `ServicoSubSchema[]` | Sim | Embutido: `{ _id, nome, duracaoMin (15..480), preco, sinalPixValor?, ativo, ordem }` |
+| `categoria` | Enum | Sim | `manicure` \| `cabelo` \| `trancista` \| `estetica` \| `massoterapia` \| `sobrancelha_cilios` \| `maquiagem` \| `depilacao` \| `outros` (default `manicure`) |
 | `horariosFuncionamento` | Map/Object | Sim | Dias `0..6`: `{ ativo, inicio, fim, almocoInicio?, almocoFim? }` |
-| `configAgenda` | Object | Sim | `{ limiteCancelamentoHoras: 2\|6\|12\|24, lembrete24hAtivo: false, faltasParaConfirmacao1h: 2, modoAusenteAte?: Date }` |
+| `configAgenda` | Object | Sim | `{ limiteCancelamentoHoras, lembrete24hAtivo, faltasParaConfirmacao1h, intervaloEntreAtendimentosMin (0\|10\|15\|30), modalidadeAtendimento, taxaDeslocamento?, chavePix?, perguntasPreTriagem[], modoAusenteAte? }` |
 | `statusAssinatura` | Enum | Sim | `trial` \| `free` \| `pro` \| `pro_plus` \| `suspenso` |
 | `trialTerminaEm` | Date | Não | `createdAt + 14 dias` |
 | `optInHub` | Boolean | Sim | Default `false` (Fase 3) |
@@ -63,6 +64,10 @@ Carteira isolada por manicure. Uma manicure nunca acessa clientes de outra.
 | `tokenConfirmacao` | String | Sim | Token aleatório único (hex 32 bytes) para confirmar/cancelar sem login |
 | `expiraConfirmacaoEm` | Date | Não | `+2h` (ou `+1h` se cliente tiver `faltas >= 2`) |
 | `pagamento` | Object | Não | `{ metodo: 'pix'\|'dinheiro'\|'cartao', valorPago, registradoEm }` |
+| `modalidade` | Enum | Sim | `espaco_proprio` \| `domicilio` (default `espaco_proprio`) |
+| `enderecoDomicilio` | String | Não | Preenchido pela cliente quando `modalidade === 'domicilio'` |
+| `respostasPreTriagem` | `[{ pergunta, resposta }]` | Não | Respostas rápidas de anamnese/pré-triagem |
+| `sinalPix` | Object | Não | `{ valor: Number, status: 'aguardando'\|'confirmado', confirmadoEm?: Date }` |
 | `lembretesEnviados` | Object | Sim | `{ confirmacao?: Date, lembrete24h?: Date, lembrete2h?: Date }` |
 
 **Índices recomendados:**

@@ -27,6 +27,18 @@ const createBookingSchema = z.object({
   hora: z.string().regex(timeRegex, 'Horário inválido (use HH:mm)'),
   nome: z.string().trim().min(2, 'Informe seu nome').max(100),
   whatsapp: z.string().trim().min(10, 'Informe um WhatsApp válido com DDD'),
+  modalidade: z.enum(['espaco_proprio', 'domicilio']).optional().default('espaco_proprio'),
+  enderecoDomicilio: z.string().trim().max(220).optional().default(''),
+  respostasPreTriagem: z
+    .array(
+      z.object({
+        pergunta: z.string().trim().min(1).max(120),
+        resposta: z.string().trim().min(1).max(300)
+      })
+    )
+    .max(3)
+    .optional()
+    .default([]),
   consentimentoLGPD: z.literal(true, {
     errorMap: () => ({ message: 'É necessário aceitar o uso dos dados para agendar.' })
   }),
@@ -80,6 +92,7 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
     res.json({
       profissional: {
         nomeFantasia: profissional.nomeFantasia,
+        categoria: profissional.categoria || 'manicure',
         slug: profissional.slug,
         fotoUrl: profissional.fotoUrl,
         capaUrl: profissional.capaUrl,
@@ -95,6 +108,10 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
         portfolio: (profissional.portfolio || []).slice(0, maxPhotos),
         paginaConfig,
         whatsappPublico: paginaConfig.mostrarBotaoWhatsapp ? profissional.whatsapp : null,
+        modalidadeAtendimento: profissional.configAgenda?.modalidadeAtendimento || 'espaco_proprio',
+        taxaDeslocamento: profissional.configAgenda?.taxaDeslocamento || 0,
+        perguntasPreTriagem: profissional.configAgenda?.perguntasPreTriagem || [],
+        temChavePix: Boolean(profissional.configAgenda?.chavePix?.trim()),
         horariosFuncionamento: profissional.horariosFuncionamento,
         modoAusenteAte: profissional.configAgenda?.modoAusenteAte ?? null
       }
@@ -174,10 +191,13 @@ publicRouter.get('/m/:slug/slots', async (req, res, next) => {
       ...bloqueios.map((b) => ({ inicio: new Date(b.inicio), fim: new Date(b.fim) }))
     ];
 
+    const bufferMin = profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0;
+
     const slots = calculateAvailableSlots({
       dateYMD: data,
       horarioDia,
       duracaoMin: servico.duracaoMin,
+      bufferMin,
       occupiedIntervals,
       now
     });
@@ -209,7 +229,16 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     }
 
     const now = new Date();
-    const { servicoId, data, hora, nome, origem } = parsed.data;
+    const { servicoId, data, hora, nome, origem, modalidade, enderecoDomicilio, respostasPreTriagem } =
+      parsed.data;
+
+    if (modalidade === 'domicilio' && enderecoDomicilio.trim().length < 5) {
+      res.status(400).json({
+        error: 'ADDRESS_REQUIRED',
+        message: 'Informe seu endereço completo para atendimento em domicílio.'
+      });
+      return;
+    }
     const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
     if (whatsapp.length < 12) {
       res.status(400).json({
@@ -242,8 +271,11 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       }
     }
 
+    const bufferMin = profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0;
     const dataHora = parseBelemDateTime(data, hora);
     const dataFim = new Date(dataHora.getTime() + servico.duracaoMin * 60 * 1000);
+    const dataFimComBuffer = new Date(dataFim.getTime() + bufferMin * 60 * 1000);
+    const dataHoraMenosBuffer = new Date(dataHora.getTime() - bufferMin * 60 * 1000);
 
     if (Number.isNaN(dataHora.getTime()) || dataHora <= now) {
       res.status(400).json({
@@ -253,15 +285,15 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       return;
     }
 
-    // Valida contra horário de funcionamento + almoço + bloqueios + conflitos ativos (RF11)
+    // Valida contra horário de funcionamento + almoço + bloqueios + conflitos ativos (RF11 + buffer RF42)
     const dayOfWeek = getBelemDayOfWeek(data);
     const horarioDia = profissional.horariosFuncionamento?.[dayOfWeek];
 
     const [conflitoAgendamento, conflitoBloqueio] = await Promise.all([
       AgendamentoModel.exists({
         profissionalId: profissional._id,
-        dataHora: { $lt: dataFim },
-        dataFim: { $gt: dataHora },
+        dataHora: { $lt: dataFimComBuffer },
+        dataFim: { $gt: dataHoraMenosBuffer },
         $or: [
           { status: 'confirmado' },
           {
@@ -272,7 +304,7 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       }),
       BloqueioAgendaModel.exists({
         profissionalId: profissional._id,
-        inicio: { $lt: dataFim },
+        inicio: { $lt: dataFimComBuffer },
         fim: { $gt: dataHora }
       })
     ]);
@@ -319,6 +351,11 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     const expiraConfirmacaoEm = new Date(now.getTime() + horasParaConfirmar * 60 * 60 * 1000);
     const tokenConfirmacao = crypto.randomBytes(24).toString('hex');
 
+    const sinalValor =
+      servico.sinalPixValor && servico.sinalPixValor > 0 && profissional.configAgenda?.chavePix?.trim()
+        ? servico.sinalPixValor
+        : 0;
+
     const agendamento = await AgendamentoModel.create({
       profissionalId: profissional._id,
       clienteId: cliente._id,
@@ -326,12 +363,17 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
         servicoId: String(servico._id),
         nome: servico.nome,
         duracaoMin: servico.duracaoMin,
-        preco: servico.preco
+        preco: servico.preco,
+        sinalPixValor: sinalValor
       },
       dataHora,
       dataFim,
       status: 'pendente',
       origem,
+      modalidade,
+      enderecoDomicilio: modalidade === 'domicilio' ? enderecoDomicilio.trim() : undefined,
+      respostasPreTriagem,
+      ...(sinalValor > 0 ? { sinalPix: { valor: sinalValor, status: 'aguardando' } } : {}),
       tokenConfirmacao,
       expiraConfirmacaoEm
     });
@@ -378,7 +420,7 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
 publicRouter.get('/agendamentos/:token', async (req, res, next) => {
   try {
     const agendamento = await AgendamentoModel.findOne({ tokenConfirmacao: req.params.token })
-      .populate('profissionalId', 'nomeFantasia slug bairro rua temaCor configAgenda')
+      .populate('profissionalId', 'nomeFantasia slug bairro rua temaCor whatsapp configAgenda')
       .populate('clienteId', 'nome')
       .lean();
 
@@ -393,7 +435,8 @@ publicRouter.get('/agendamentos/:token', async (req, res, next) => {
       bairro: string;
       rua?: string;
       temaCor: string;
-      configAgenda?: { limiteCancelamentoHoras?: number };
+      whatsapp: string;
+      configAgenda?: { limiteCancelamentoHoras?: number; chavePix?: string };
     };
     const cli = agendamento.clienteId as unknown as { nome: string };
 
@@ -405,6 +448,10 @@ publicRouter.get('/agendamentos/:token', async (req, res, next) => {
         dataFim: agendamento.dataFim,
         expiraConfirmacaoEm: agendamento.expiraConfirmacaoEm,
         servico: agendamento.servicoSnapshot,
+        modalidade: agendamento.modalidade || 'espaco_proprio',
+        enderecoDomicilio: agendamento.enderecoDomicilio,
+        respostasPreTriagem: agendamento.respostasPreTriagem || [],
+        sinalPix: agendamento.sinalPix || null,
         clienteNome: cli?.nome || 'Cliente',
         profissional: {
           nomeFantasia: pro.nomeFantasia,
@@ -412,6 +459,8 @@ publicRouter.get('/agendamentos/:token', async (req, res, next) => {
           bairro: pro.bairro,
           rua: pro.rua,
           temaCor: pro.temaCor,
+          whatsapp: pro.whatsapp,
+          chavePix: agendamento.sinalPix ? pro.configAgenda?.chavePix || '' : '',
           limiteCancelamentoHoras: pro.configAgenda?.limiteCancelamentoHoras ?? 6
         }
       }

@@ -8,9 +8,22 @@ import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
 export const authRouter = Router();
 
+const categoriaEnum = z.enum([
+  'manicure',
+  'cabelo',
+  'trancista',
+  'estetica',
+  'massoterapia',
+  'sobrancelha_cilios',
+  'maquiagem',
+  'depilacao',
+  'outros'
+]);
+
 const registerSchema = z.object({
   nome: z.string().trim().min(2, 'Informe seu nome completo').max(100),
   nomeFantasia: z.string().trim().min(2, 'Informe o nome do seu espaço ou marca').max(100),
+  categoria: categoriaEnum.optional().default('manicure'),
   whatsapp: z.string().trim().min(10, 'Informe um WhatsApp válido com DDD'),
   senha: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres').max(72),
   bairro: z.string().trim().min(2, 'Informe o seu bairro').max(80)
@@ -79,6 +92,7 @@ authRouter.post('/register', async (req, res, next) => {
     const profissional = await ProfissionalModel.create({
       nome: parsed.data.nome,
       nomeFantasia: parsed.data.nomeFantasia,
+      categoria: parsed.data.categoria,
       slug,
       whatsapp,
       senhaHash,

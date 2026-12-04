@@ -25,6 +25,7 @@ import {
   CaixaResumo,
   clearToken,
   ClienteItem,
+  confirmSinalPixBooking,
   createBloqueio,
   deleteBloqueio,
   exportClientesLGPD,
@@ -527,6 +528,33 @@ export function PainelPage() {
                                   {item.clienteId.faltas} falta(s) anterior(es)
                                 </p>
                               )}
+                              {item.modalidade === 'domicilio' && (
+                                <p className="mt-1 text-[11px] font-medium text-[#B81D4E]">
+                                  Domicílio: {item.enderecoDomicilio || 'Endereço não informado'}
+                                </p>
+                              )}
+                              {item.sinalPix && item.sinalPix.valor > 0 && (
+                                <span
+                                  className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    item.sinalPix.status === 'confirmado'
+                                      ? 'bg-[#EBF7F0] text-[#177245]'
+                                      : 'bg-[#FEF6E7] text-[#B45309]'
+                                  }`}
+                                >
+                                  Sinal Pix ({formatarReais(item.sinalPix.valor)}):{' '}
+                                  {item.sinalPix.status === 'confirmado' ? 'Recebido ✓' : 'Aguardando'}
+                                </span>
+                              )}
+                              {item.respostasPreTriagem && item.respostasPreTriagem.length > 0 && (
+                                <div className="mt-1.5 space-y-0.5 rounded-lg bg-[#FAF7F4] p-2 text-[11px] text-[#635652]">
+                                  {item.respostasPreTriagem.map((r, i) => (
+                                    <p key={i}>
+                                      <strong className="text-[#1F1918]">{r.pergunta}</strong>{' '}
+                                      {r.resposta}
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           </div>
 
@@ -570,6 +598,19 @@ export function PainelPage() {
                         ) : (
                           ['pendente', 'confirmado'].includes(item.status) && (
                             <div className="flex flex-wrap gap-2 border-t border-[#F4EEE8] pt-3">
+                              {item.sinalPix && item.sinalPix.status === 'aguardando' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await confirmSinalPixBooking(item._id);
+                                    await loadDayData(selectedDate);
+                                    showToast('Sinal Pix confirmado e horário garantido!');
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#CBEAD7] bg-[#EBF7F0] px-3 py-1.5 text-xs font-semibold text-[#177245] hover:bg-[#D7F0E1]"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> Confirmar Sinal Pix
+                                </button>
+                              )}
                               {item.status === 'pendente' && (
                                 <button
                                   type="button"

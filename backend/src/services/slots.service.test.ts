@@ -90,4 +90,37 @@ describe('services/slots.service', () => {
     // 2026-12-04 é sexta-feira (5)
     expect(getBelemDayOfWeek('2026-12-04')).toBe('5');
   });
+
+  it('respeita buffer entre atendimentos (RF42 - estética/massoterapia) e serviços longos de 6h-8h (trancista)', () => {
+    const occupied = [
+      {
+        inicio: parseBelemDateTime('2026-12-10', '14:00'),
+        fim: parseBelemDateTime('2026-12-10', '15:00')
+      }
+    ];
+
+    const slotsComBuffer = calculateAvailableSlots({
+      dateYMD: '2026-12-10',
+      horarioDia: { ativo: true, inicio: '13:00', fim: '18:00' },
+      duracaoMin: 60,
+      bufferMin: 15,
+      occupiedIntervals: occupied,
+      now: parseBelemDateTime('2026-12-09', '10:00')
+    });
+
+    const horas = slotsComBuffer.map((s) => s.hora);
+    // 15:00 está dentro do buffer de 15 min após o atendimento das 14:00–15:00
+    expect(horas).not.toContain('15:00');
+    expect(horas).toContain('15:30');
+
+    // Serviço de 8h (480 min) para trancista
+    const slotsTrancista = calculateAvailableSlots({
+      dateYMD: '2026-12-10',
+      horarioDia: { ativo: true, inicio: '08:00', fim: '18:00' },
+      duracaoMin: 480,
+      occupiedIntervals: [],
+      now: parseBelemDateTime('2026-12-09', '10:00')
+    });
+    expect(slotsTrancista.map((s) => s.hora)).toEqual(['08:00', '08:30', '09:00', '09:30', '10:00']);
+  });
 });

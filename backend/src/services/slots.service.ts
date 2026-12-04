@@ -50,10 +50,18 @@ export function calculateAvailableSlots(params: {
   dateYMD: string;
   horarioDia?: IHorarioDia;
   duracaoMin: number;
+  bufferMin?: number;
   occupiedIntervals: TimeInterval[];
   now?: Date;
 }): AvailableSlot[] {
-  const { dateYMD, horarioDia, duracaoMin, occupiedIntervals, now = new Date() } = params;
+  const {
+    dateYMD,
+    horarioDia,
+    duracaoMin,
+    bufferMin = 0,
+    occupiedIntervals,
+    now = new Date()
+  } = params;
 
   if (!horarioDia || !horarioDia.ativo) {
     return [];
@@ -65,7 +73,11 @@ export function calculateAvailableSlots(params: {
     return [];
   }
 
-  const busy: TimeInterval[] = [...occupiedIntervals];
+  // Expande cada intervalo ocupado com o buffer de higienização/preparo entre atendimentos
+  const busy: TimeInterval[] = occupiedIntervals.map((interval) => ({
+    inicio: interval.inicio,
+    fim: new Date(interval.fim.getTime() + bufferMin * 60 * 1000)
+  }));
 
   if (horarioDia.almocoInicio && horarioDia.almocoFim) {
     const almocoStart = parseBelemDateTime(dateYMD, horarioDia.almocoInicio);
@@ -81,14 +93,14 @@ export function calculateAvailableSlots(params: {
   for (let current = startMin; current + duracaoMin <= endMin; current += SLOT_STEP_MIN) {
     const hora = minutesToHM(current);
     const slotInicio = parseBelemDateTime(dateYMD, hora);
-    const slotFim = new Date(slotInicio.getTime() + duracaoMin * 60 * 1000);
+    const slotFimComBuffer = new Date(slotInicio.getTime() + (duracaoMin + bufferMin) * 60 * 1000);
 
     if (slotInicio < minAllowedStart) {
       continue;
     }
 
     const hasConflict = busy.some((interval) =>
-      intervalsOverlap({ inicio: slotInicio, fim: slotFim }, interval)
+      intervalsOverlap({ inicio: slotInicio, fim: slotFimComBuffer }, interval)
     );
 
     if (!hasConflict) {

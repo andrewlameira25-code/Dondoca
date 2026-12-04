@@ -11,11 +11,20 @@ export interface IAgendamento extends Document {
     nome: string;
     duracaoMin: number;
     preco: number;
+    sinalPixValor?: number;
   };
   dataHora: Date;
   dataFim: Date;
   status: AgendamentoStatus;
   origem: AgendamentoOrigem;
+  modalidade: 'espaco_proprio' | 'domicilio';
+  enderecoDomicilio?: string;
+  respostasPreTriagem: { pergunta: string; resposta: string }[];
+  sinalPix?: {
+    valor: number;
+    status: 'aguardando' | 'confirmado';
+    confirmadoEm?: Date;
+  };
   tokenConfirmacao: string;
   expiraConfirmacaoEm?: Date;
   motivoCancelamento?: string;
@@ -51,7 +60,8 @@ const AgendamentoSchema = new Schema<IAgendamento>(
       servicoId: { type: String },
       nome: { type: String, required: true, trim: true },
       duracaoMin: { type: Number, required: true, min: 15 },
-      preco: { type: Number, required: true, min: 0 }
+      preco: { type: Number, required: true, min: 0 },
+      sinalPixValor: { type: Number, min: 0, default: 0 }
     },
     dataHora: { type: Date, required: true },
     dataFim: { type: Date, required: true },
@@ -64,6 +74,26 @@ const AgendamentoSchema = new Schema<IAgendamento>(
       type: String,
       enum: ['link_proprio', 'hub', 'qr', 'manual'],
       default: 'link_proprio'
+    },
+    modalidade: {
+      type: String,
+      enum: ['espaco_proprio', 'domicilio'],
+      default: 'espaco_proprio'
+    },
+    enderecoDomicilio: { type: String, trim: true, maxlength: 220 },
+    respostasPreTriagem: {
+      type: [
+        {
+          pergunta: { type: String, required: true, trim: true },
+          resposta: { type: String, required: true, trim: true, maxlength: 300 }
+        }
+      ],
+      default: []
+    },
+    sinalPix: {
+      valor: { type: Number, min: 0 },
+      status: { type: String, enum: ['aguardando', 'confirmado'] },
+      confirmadoEm: { type: Date }
     },
     tokenConfirmacao: { type: String, required: true, unique: true, index: true },
     expiraConfirmacaoEm: { type: Date },

@@ -74,6 +74,7 @@ async function request<T>(path: string, options: RequestInit = {}, auth = false)
 export async function registerPro(payload: {
   nome: string;
   nomeFantasia: string;
+  categoria?: string;
   whatsapp: string;
   senha: string;
   bairro: string;
@@ -116,11 +117,20 @@ export interface BookingSummary {
   horasParaConfirmar?: number;
   clienteNome?: string;
   tokenConfirmacao?: string;
+  modalidade?: 'espaco_proprio' | 'domicilio';
+  enderecoDomicilio?: string;
+  respostasPreTriagem?: { pergunta: string; resposta: string }[];
+  sinalPix?: {
+    valor: number;
+    status: 'aguardando' | 'confirmado';
+    confirmadoEm?: string;
+  } | null;
   servico: {
     servicoId?: string;
     nome: string;
     duracaoMin: number;
     preco: number;
+    sinalPixValor?: number;
   };
   profissional: {
     nomeFantasia: string;
@@ -128,6 +138,8 @@ export interface BookingSummary {
     bairro: string;
     rua?: string;
     temaCor?: string;
+    whatsapp?: string;
+    chavePix?: string;
     limiteCancelamentoHoras?: number;
   };
 }
@@ -149,6 +161,9 @@ export async function createPublicBooking(
     hora: string;
     nome: string;
     whatsapp: string;
+    modalidade?: 'espaco_proprio' | 'domicilio';
+    enderecoDomicilio?: string;
+    respostasPreTriagem?: { pergunta: string; resposta: string }[];
     consentimentoLGPD: true;
   }
 ): Promise<{ agendamento: BookingSummary }> {
@@ -185,10 +200,19 @@ export interface ProBookingItem {
   status: 'pendente' | 'confirmado' | 'concluido' | 'cancelado' | 'falta';
   dataHora: string;
   dataFim: string;
+  modalidade?: 'espaco_proprio' | 'domicilio';
+  enderecoDomicilio?: string;
+  respostasPreTriagem?: { pergunta: string; resposta: string }[];
+  sinalPix?: {
+    valor: number;
+    status: 'aguardando' | 'confirmado';
+    confirmadoEm?: string;
+  };
   servicoSnapshot: {
     nome: string;
     duracaoMin: number;
     preco: number;
+    sinalPixValor?: number;
   };
   pagamento?: {
     metodo: 'pix' | 'dinheiro' | 'cartao';
@@ -266,6 +290,10 @@ export async function updateProBookingStatus(
     { method: 'PATCH', body: JSON.stringify(payload) },
     true
   );
+}
+
+export async function confirmSinalPixBooking(id: string): Promise<{ agendamento: ProBookingItem }> {
+  return request(`/pro/agendamentos/${encodeURIComponent(id)}/sinal`, { method: 'PATCH' }, true);
 }
 
 export async function fetchCaixaHoje(data?: string): Promise<{ caixa: CaixaResumo }> {

@@ -13,39 +13,46 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  CATEGORIAS_CATALOGO,
+  CATEGORIAS_LISTA,
+  CategoriaProfissional
+} from '../data/categorias';
 import '../features/landing/landing.css';
 import { ApiError, clearToken, fetchMyProfile, getToken, updateMyProfile } from '../lib/api';
 import {
   DIAS_SEMANA,
-  ESPECIALIDADES_SUGERIDAS,
   HorariosFuncionamento,
+  ModalidadeAtendimento,
   Profissional,
   Servico,
   TEMAS,
   TemaCor
 } from '../types/profile';
 
-const SERVICOS_MODELO: Servico[] = [
-  { nome: 'Pé e Mão', duracaoMin: 60, preco: 45, ativo: true, ordem: 0 },
-  { nome: 'Alongamento em Gel', duracaoMin: 120, preco: 120, ativo: true, ordem: 1 },
-  { nome: 'Manutenção em Gel', duracaoMin: 90, preco: 80, ativo: true, ordem: 2 }
-];
-
-const SERVICOS_RAPIDOS: Omit<Servico, 'ativo' | 'ordem'>[] = [
-  { nome: 'Pé e Mão', duracaoMin: 60, preco: 45 },
-  { nome: 'Mão Simples', duracaoMin: 45, preco: 25 },
-  { nome: 'Fibra de Vidro', duracaoMin: 150, preco: 140 },
-  { nome: 'Esmaltação em Gel', duracaoMin: 60, preco: 60 },
-  { nome: 'Blindagem', duracaoMin: 60, preco: 70 },
-  { nome: 'Spa dos Pés', duracaoMin: 60, preco: 55 }
-];
-
 const PASSOS = [
   { num: 1, label: 'Serviços' },
   { num: 2, label: 'Horários' },
-  { num: 3, label: 'Perfil' },
+  { num: 3, label: 'Perfil & Pix' },
   { num: 4, label: 'No ar!' }
 ] as const;
+
+const DURACOES_OPCOES = [
+  { min: 15, label: '15 min' },
+  { min: 30, label: '30 min' },
+  { min: 45, label: '45 min' },
+  { min: 60, label: '1h' },
+  { min: 75, label: '1h15' },
+  { min: 90, label: '1h30' },
+  { min: 120, label: '2h' },
+  { min: 150, label: '2h30' },
+  { min: 180, label: '3h' },
+  { min: 240, label: '4h' },
+  { min: 300, label: '5h' },
+  { min: 360, label: '6h' },
+  { min: 420, label: '7h' },
+  { min: 480, label: '8h' }
+];
 
 function slugPreview(raw: string): string {
   return (
@@ -67,8 +74,15 @@ export function OnboardingPage() {
   const [copied, setCopied] = useState(false);
 
   const [pro, setPro] = useState<Profissional | null>(null);
+  const [categoria, setCategoria] = useState<CategoriaProfissional>('manicure');
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [horarios, setHorarios] = useState<HorariosFuncionamento>({});
+  const [bufferMin, setBufferMin] = useState<0 | 10 | 15 | 30>(0);
+  const [modalidade, setModalidade] = useState<ModalidadeAtendimento>('espaco_proprio');
+  const [taxaDeslocamento, setTaxaDeslocamento] = useState(0);
+  const [chavePix, setChavePix] = useState('');
+  const [perguntasPreTriagem, setPerguntasPreTriagem] = useState<string[]>([]);
+  const [novaPergunta, setNovaPergunta] = useState('');
   const [bio, setBio] = useState('');
   const [rua, setRua] = useState('');
   const [slug, setSlug] = useState('');
@@ -83,9 +97,27 @@ export function OnboardingPage() {
 
     fetchMyProfile()
       .then(({ profissional }) => {
+        const cat = profissional.categoria || 'manicure';
+        const preset = CATEGORIAS_CATALOGO[cat] || CATEGORIAS_CATALOGO.manicure;
+
         setPro(profissional);
-        setServicos(profissional.servicos.length > 0 ? profissional.servicos : SERVICOS_MODELO);
+        setCategoria(cat);
+        setServicos(
+          profissional.servicos.length > 0
+            ? profissional.servicos
+            : preset.servicosRapidos.slice(0, 3).map((s, idx) => ({
+                ...s,
+                sinalPixValor: s.sinalPixValor ?? 0,
+                ativo: true,
+                ordem: idx
+              }))
+        );
         setHorarios(profissional.horariosFuncionamento || {});
+        setBufferMin(profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0);
+        setModalidade(profissional.configAgenda?.modalidadeAtendimento ?? 'espaco_proprio');
+        setTaxaDeslocamento(profissional.configAgenda?.taxaDeslocamento ?? 0);
+        setChavePix(profissional.configAgenda?.chavePix ?? '');
+        setPerguntasPreTriagem(profissional.configAgenda?.perguntasPreTriagem ?? []);
         setBio(profissional.bio || '');
         setRua(profissional.rua || '');
         setSlug(profissional.slug);
@@ -99,13 +131,16 @@ export function OnboardingPage() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
-  function addServico(preset?: Omit<Servico, 'ativo' | 'ordem'>) {
+  const presetAtual = CATEGORIAS_CATALOGO[categoria] || CATEGORIAS_CATALOGO.manicure;
+
+  function addServico(preset?: { nome: string; duracaoMin: number; preco: number; sinalPixValor?: number }) {
     setServicos((prev) => [
       ...prev,
       {
         nome: preset?.nome ?? '',
         duracaoMin: preset?.duracaoMin ?? 60,
-        preco: preset?.preco ?? 40,
+        preco: preset?.preco ?? 50,
+        sinalPixValor: preset?.sinalPixValor ?? 0,
         ativo: true,
         ordem: prev.length
       }
@@ -144,15 +179,24 @@ export function OnboardingPage() {
     );
   }
 
+  function addPerguntaPreTriagem(texto: string) {
+    const clean = texto.trim();
+    if (clean.length < 3 || perguntasPreTriagem.length >= 3) return;
+    if (!perguntasPreTriagem.includes(clean)) {
+      setPerguntasPreTriagem((prev) => [...prev, clean]);
+    }
+    setNovaPergunta('');
+  }
+
   async function saveStep(nextStep: 2 | 3 | 4) {
     setError('');
     setSaving(true);
     try {
-      const payload: Partial<Profissional> = {};
+      const payload: Partial<Profissional> = { categoria };
       if (step === 1) {
         const validServicos = servicos
           .filter((s) => s.nome.trim().length >= 2)
-          .map((s, idx) => ({ ...s, ordem: idx }));
+          .map((s, idx) => ({ ...s, sinalPixValor: s.sinalPixValor ?? 0, ordem: idx }));
         if (validServicos.length === 0) {
           setError('Adicione pelo menos 1 serviço para continuar.');
           setSaving(false);
@@ -161,12 +205,35 @@ export function OnboardingPage() {
         payload.servicos = validServicos;
       } else if (step === 2) {
         payload.horariosFuncionamento = horarios;
+        payload.configAgenda = {
+          ...(pro?.configAgenda || {
+            limiteCancelamentoHoras: 6,
+            lembrete24hAtivo: false,
+            faltasParaConfirmacao1h: 2,
+            perguntasPreTriagem: []
+          }),
+          intervaloEntreAtendimentosMin: bufferMin,
+          modalidadeAtendimento: modalidade,
+          taxaDeslocamento: modalidade === 'espaco_proprio' ? 0 : taxaDeslocamento
+        };
       } else if (step === 3) {
         payload.bio = bio;
         payload.rua = rua;
         payload.temaCor = temaCor;
         payload.especialidades = especialidades;
         payload.onboardingConcluido = true;
+        payload.configAgenda = {
+          ...(pro?.configAgenda || {
+            limiteCancelamentoHoras: 6,
+            lembrete24hAtivo: false,
+            faltasParaConfirmacao1h: 2
+          }),
+          intervaloEntreAtendimentosMin: bufferMin,
+          modalidadeAtendimento: modalidade,
+          taxaDeslocamento: modalidade === 'espaco_proprio' ? 0 : taxaDeslocamento,
+          chavePix: chavePix.trim(),
+          perguntasPreTriagem
+        };
         if (pro && !pro.slugTravado && slug.trim() !== pro.slug) {
           payload.slug = slug.trim();
         }
@@ -202,7 +269,6 @@ export function OnboardingPage() {
 
   return (
     <div className="dondoca-landing min-h-screen pb-14">
-      {/* Cabeçalho unificado */}
       <header className="sticky top-0 z-20 border-b border-[#EAE2DA] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -243,7 +309,6 @@ export function OnboardingPage() {
       </header>
 
       <main className="mx-auto max-w-xl space-y-5 px-4 pt-6">
-        {/* Stepper numerado com rótulos */}
         <nav aria-label="Passos de configuração" className="grid grid-cols-4 gap-2">
           {PASSOS.map((p) => {
             const ativo = step === p.num;
@@ -278,26 +343,42 @@ export function OnboardingPage() {
           </div>
         )}
 
-        {/* PASSO 1: SERVIÇOS */}
+        {/* PASSO 1: CATEGORIA + SERVIÇOS (ATÉ 8H + SINAL PIX) */}
         {step === 1 && (
           <section className="dondoca-card-editorial space-y-5 p-5 sm:p-6">
             <div>
               <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
-                1. Quais serviços você faz?
+                1. Sua área e seus serviços
               </h2>
               <p className="mt-1 text-xs text-[#635652]">
-                A duração bloqueia automaticamente o tempo certo na sua agenda (ex.: 1h30 bloqueia
-                1h30).
+                Suporta desde serviços rápidos (15 min) até atendimentos longos (8h) com opção de
+                Sinal Pix.
               </p>
             </div>
 
-            {/* Atalhos 1-toque */}
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                Área de atuação
+              </label>
+              <select
+                value={categoria}
+                onChange={(e) => setCategoria(e.target.value as CategoriaProfissional)}
+                className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-sm font-semibold text-[#1F1918]"
+              >
+                {CATEGORIAS_LISTA.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div>
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
-                Adicionar rápido em 1 toque:
+                Adicionar rápido ({presetAtual.label}):
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {SERVICOS_RAPIDOS.map((item) => (
+                {presetAtual.servicosRapidos.map((item) => (
                   <button
                     key={item.nome}
                     type="button"
@@ -321,7 +402,7 @@ export function OnboardingPage() {
                       type="text"
                       value={servico.nome}
                       onChange={(e) => updateServico(idx, { nome: e.target.value })}
-                      placeholder="Nome do serviço (ex: Pé e Mão)"
+                      placeholder="Nome do serviço"
                       className="flex-1 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm font-medium text-[#1F1918] focus:border-[#B81D4E] focus:outline-none"
                     />
                     <button
@@ -333,7 +414,7 @@ export function OnboardingPage() {
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
                         Preço (R$)
@@ -344,7 +425,7 @@ export function OnboardingPage() {
                         step="1"
                         value={servico.preco}
                         onChange={(e) => updateServico(idx, { preco: Number(e.target.value) })}
-                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm text-[#1F1918]"
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
                       />
                     </div>
                     <div>
@@ -354,16 +435,30 @@ export function OnboardingPage() {
                       <select
                         value={servico.duracaoMin}
                         onChange={(e) => updateServico(idx, { duracaoMin: Number(e.target.value) })}
-                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm text-[#1F1918]"
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2 py-2 text-sm text-[#1F1918]"
                       >
-                        <option value={30}>30 min</option>
-                        <option value={45}>45 min</option>
-                        <option value={60}>1h</option>
-                        <option value={90}>1h30</option>
-                        <option value={120}>2h</option>
-                        <option value={150}>2h30</option>
-                        <option value={180}>3h</option>
+                        {DURACOES_OPCOES.map((d) => (
+                          <option key={d.min} value={d.min}>
+                            {d.label}
+                          </option>
+                        ))}
                       </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                        Sinal Pix (R$)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="5"
+                        value={servico.sinalPixValor ?? 0}
+                        onChange={(e) =>
+                          updateServico(idx, { sinalPixValor: Number(e.target.value) })
+                        }
+                        placeholder="0"
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
+                      />
                     </div>
                   </div>
                 </div>
@@ -390,16 +485,16 @@ export function OnboardingPage() {
           </section>
         )}
 
-        {/* PASSO 2: HORÁRIOS + ALMOÇO */}
+        {/* PASSO 2: HORÁRIOS + BUFFER + MODALIDADE DOMICÍLIO */}
         {step === 2 && (
-          <section className="dondoca-card-editorial space-y-4 p-5 sm:p-6">
+          <section className="dondoca-card-editorial space-y-5 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
-                  2. Seus horários de atendimento
+                  2. Horários, intervalo e local
                 </h2>
                 <p className="mt-1 text-xs text-[#635652]">
-                  Marque os dias em que trabalha (fuso America/Belem).
+                  Configure seu expediente, tempo de preparo entre clientes e se atende a domicílio.
                 </p>
               </div>
               <button
@@ -409,6 +504,71 @@ export function OnboardingPage() {
               >
                 Copiar Seg para Ter–Sex
               </button>
+            </div>
+
+            {/* Intervalo entre atendimentos (RF42) */}
+            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2">
+              <label className="block text-xs font-bold text-[#1F1918]">
+                Intervalo de preparo/higienização entre clientes
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {([0, 10, 15, 30] as const).map((min) => (
+                  <button
+                    key={min}
+                    type="button"
+                    onClick={() => setBufferMin(min)}
+                    className={`rounded-lg border py-2 text-xs font-semibold ${
+                      bufferMin === min
+                        ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                        : 'border-[#EAE2DA] bg-white text-[#635652]'
+                    }`}
+                  >
+                    {min === 0 ? 'Sem pausa' : `${min} min`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Modalidade de atendimento (RF43) */}
+            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2.5">
+              <label className="block text-xs font-bold text-[#1F1918]">Onde você atende?</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: 'espaco_proprio', label: 'No meu espaço' },
+                    { id: 'domicilio', label: 'A domicílio' },
+                    { id: 'ambos', label: 'Ambos' }
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setModalidade(opt.id)}
+                    className={`rounded-lg border py-2 text-xs font-semibold ${
+                      modalidade === opt.id
+                        ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                        : 'border-[#EAE2DA] bg-white text-[#635652]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {modalidade !== 'espaco_proprio' && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                    Taxa de deslocamento opcional (R$)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="5"
+                    value={taxaDeslocamento}
+                    onChange={(e) => setTaxaDeslocamento(Number(e.target.value))}
+                    className="w-36 rounded-lg border border-[#EAE2DA] bg-white px-3 py-1.5 text-sm text-[#1F1918]"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="space-y-2.5">
@@ -515,23 +675,22 @@ export function OnboardingPage() {
                 onClick={() => saveStep(3)}
                 className="dondoca-cta-primario inline-flex w-2/3 items-center justify-center gap-1.5 py-3 text-sm font-semibold disabled:opacity-60"
               >
-                {saving ? 'Salvando...' : 'Salvar e ir para Perfil'}
+                {saving ? 'Salvando...' : 'Salvar e ir para Perfil & Pix'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </section>
         )}
 
-        {/* PASSO 3: PERFIL, COR E LINK */}
+        {/* PASSO 3: PERFIL, CHAVE PIX, PRÉ-TRIAGEM E COR */}
         {step === 3 && (
           <section className="dondoca-card-editorial space-y-4 p-5 sm:p-6">
             <div>
               <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
-                3. Deixe com a sua cara
+                3. Perfil, Chave Pix e Pré-triagem
               </h2>
               <p className="mt-1 text-xs text-[#635652]">
-                Personalize seu link, sua cor e suas especialidades. Fotos e layout avançado você
-                também edita em “Melhorar página”.
+                Sua Chave Pix vai direto para a cliente quando o serviço pedir sinal (zero comissão).
               </p>
             </div>
 
@@ -551,9 +710,87 @@ export function OnboardingPage() {
               </div>
               {!pro.slugTravado && (
                 <p className="mt-1 text-[11px] text-[#635652]">
-                  Prévia: <strong>/m/{slugPreview(slug)}</strong> — você pode personalizar 1 vez;
-                  depois trava para não quebrar QR impresso.
+                  Prévia: <strong>/m/{slugPreview(slug)}</strong>
                 </p>
+              )}
+            </div>
+
+            {/* Chave Pix (RF46) */}
+            <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] p-3.5 space-y-1.5">
+              <label className="block text-xs font-bold text-[#177245]">
+                Sua Chave Pix para Sinal de Garantia (opcional)
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={chavePix}
+                onChange={(e) => setChavePix(e.target.value)}
+                placeholder="CPF, telefone, e-mail ou chave aleatória"
+                className="w-full rounded-lg border border-[#CBEAD7] bg-white px-3 py-2 text-sm text-[#1F1918]"
+              />
+              <p className="text-[11px] text-[#177245]">
+                O sinal cai direto na sua conta. Nós nunca intermediamos nem cobramos taxa.
+              </p>
+            </div>
+
+            {/* Perguntas de pré-triagem / anamnese rápida (RF44) */}
+            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2.5">
+              <div>
+                <p className="text-xs font-bold text-[#1F1918]">
+                  Perguntas rápidas no agendamento (opcional, até 3)
+                </p>
+                <p className="text-[11px] text-[#635652]">
+                  Ex.: alergias, gestante, comprimento de cabelo ou se traz o material.
+                </p>
+              </div>
+
+              {perguntasPreTriagem.length < 3 && (
+                <button
+                  type="button"
+                  onClick={() => addPerguntaPreTriagem(presetAtual.perguntaSugerida)}
+                  className="rounded-full border border-[#EAE2DA] bg-white px-3 py-1 text-[11px] font-medium text-[#B81D4E] hover:bg-[#FDF1F5]"
+                >
+                  + Usar sugestão: “{presetAtual.perguntaSugerida}”
+                </button>
+              )}
+
+              {perguntasPreTriagem.map((p, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
+                >
+                  <span>{p}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPerguntasPreTriagem((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                    className="text-[#635652] hover:text-red-600"
+                    aria-label="Remover pergunta"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+
+              {perguntasPreTriagem.length < 3 && (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={novaPergunta}
+                    onChange={(e) => setNovaPergunta(e.target.value)}
+                    placeholder="Digite uma pergunta curta..."
+                    className="flex-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addPerguntaPreTriagem(novaPergunta)}
+                    className="rounded-lg bg-[#1F1918] px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Adicionar
+                  </button>
+                </div>
               )}
             </div>
 
@@ -564,30 +801,30 @@ export function OnboardingPage() {
                 maxLength={240}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Ex: Especialista em fibra de vidro e gel. Atendimento com hora marcada."
-                className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+                placeholder="Conte brevemente sobre o seu trabalho..."
+                className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                Rua ou ponto de referência (opcional)
+                Rua ou referência (opcional)
               </label>
               <input
                 type="text"
                 value={rua}
                 onChange={(e) => setRua(e.target.value)}
                 placeholder="Ex: Próximo à praça principal"
-                className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#1F1918]">
-                Especialidades
+                Especialidades ({presetAtual.label})
               </label>
               <div className="flex flex-wrap gap-1.5">
-                {ESPECIALIDADES_SUGERIDAS.map((item) => {
+                {presetAtual.especialidades.map((item) => {
                   const selected = especialidades.includes(item);
                   return (
                     <button
@@ -597,7 +834,7 @@ export function OnboardingPage() {
                       className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                         selected
                           ? 'bg-[#B81D4E] text-white'
-                          : 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#635652] hover:bg-[#F4EEE8]'
+                          : 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#635652]'
                       }`}
                     >
                       {selected ? '✓ ' : ''}
@@ -618,7 +855,7 @@ export function OnboardingPage() {
                     key={key}
                     type="button"
                     onClick={() => setTemaCor(key)}
-                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold ${
                       temaCor === key
                         ? 'border-[#1F1918] bg-[#FAF7F4] text-[#1F1918]'
                         : 'border-[#EAE2DA] bg-white text-[#635652]'

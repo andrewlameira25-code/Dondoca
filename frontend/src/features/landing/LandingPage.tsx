@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CategoriaProfissional } from '../../data/categorias';
 import { ComparativoCadernoVsDondoca } from './ComparativoCadernoVsDondoca';
 import { FaqManicure } from './FaqManicure';
 import { SimuladorPerdaFaltas } from './SimuladorPerdaFaltas';
@@ -16,6 +17,7 @@ import { VitrineCelularPreview } from './VitrineCelularPreview';
 import './landing.css';
 
 export function LandingPage() {
+  const [categoriaPreview, setCategoriaPreview] = useState<CategoriaProfissional>('manicure');
   const [nomeEspacoPreview, setNomeEspacoPreview] = useState('');
   const [mostrarBarraMobile, setMostrarBarraMobile] = useState(false);
 
@@ -27,9 +29,9 @@ export function LandingPage() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const cadastroComEspaco = nomeEspacoPreview.trim()
-    ? `/cadastro?espaco=${encodeURIComponent(nomeEspacoPreview.trim())}`
-    : '/cadastro';
+  const cadastroComEspaco = `/cadastro?categoria=${categoriaPreview}${
+    nomeEspacoPreview.trim() ? `&espaco=${encodeURIComponent(nomeEspacoPreview.trim())}` : ''
+  }`;
 
   return (
     <div className="dondoca-landing min-h-screen pb-24 sm:pb-16">
@@ -65,7 +67,7 @@ export function LandingPage() {
         <section aria-labelledby="hero-headline" className="grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="space-y-6 lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#E8C5D1] bg-[#FDF1F5] px-3.5 py-1 text-xs font-semibold text-[#B81D4E]">
-              <span>Feito para manicures autônomas</span>
+              <span>Para pequenas empreendedoras autônomas</span>
               <span aria-hidden="true">•</span>
               <span>Zero comissão</span>
             </div>
@@ -78,8 +80,8 @@ export function LandingPage() {
             </h1>
 
             <p className="max-w-xl text-base text-[#635652] sm:text-lg">
-              Tenha sua própria página profissional com fotos das suas unhas, link para postar no
-              Status e lembrete automático 2h antes.{' '}
+              Manicure, cabelo, trancista, estética, massoterapia e atendimento autônomo: tenha sua
+              página própria, sinal via Pix direto e lembrete automático 2h antes.{' '}
               <strong className="font-semibold text-[#1F1918]">
                 14 dias grátis, depois R$ 10/mês fixo.
               </strong>
@@ -119,6 +121,8 @@ export function LandingPage() {
 
           <div className="lg:col-span-5">
             <VitrineCelularPreview
+              categoria={categoriaPreview}
+              onChangeCategoria={setCategoriaPreview}
               nomeEspaco={nomeEspacoPreview}
               onChangeNomeEspaco={setNomeEspacoPreview}
             />
@@ -149,8 +153,8 @@ export function LandingPage() {
                   Construtor da sua Página de Vendas
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Coloque sua foto, capa, até 12 fotos do seu portfólio de unhas, escolha sua paleta
-                  de cores e mude a posição dos blocos quando quiser. Cara de estúdio profissional.
+                  Coloque sua foto, capa, até 12 fotos do seu portfólio, escolha sua paleta de cores,
+                  configure atendimento em domicílio e sinal via Pix sem taxas.
                 </p>
               </div>
             </article>
@@ -274,8 +278,8 @@ export function LandingPage() {
 
       <footer className="mx-auto mt-16 max-w-5xl border-t border-[#EAE2DA] px-4 pt-6 text-center text-xs text-[#635652] sm:px-6">
         <p>
-          <strong className="text-[#1F1918]">Dondocca</strong> — Agenda da Manicure. Seus dados e sua
-          carteira são 100% seus (LGPD).
+          <strong className="text-[#1F1918]">Dondocca</strong> — Agenda para Pequenas Empreendedoras
+          Autônomas. Seus dados e sua carteira são 100% seus (LGPD).
         </p>
       </footer>
 

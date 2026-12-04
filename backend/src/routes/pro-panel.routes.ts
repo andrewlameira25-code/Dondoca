@@ -234,6 +234,32 @@ proPanelRouter.patch('/agendamentos/:id/status', async (req: AuthenticatedReques
   }
 });
 
+// 2.1 Confirmar recebimento do Sinal Pix (RF46)
+proPanelRouter.patch('/agendamentos/:id/sinal', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const agendamento = await AgendamentoModel.findOne({
+      _id: req.params.id,
+      profissionalId: req.tenantId
+    });
+
+    if (!agendamento || !agendamento.sinalPix) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Sinal Pix não encontrado neste agendamento.' });
+      return;
+    }
+
+    agendamento.sinalPix.status = 'confirmado';
+    agendamento.sinalPix.confirmadoEm = new Date();
+    if (agendamento.status === 'pendente') {
+      agendamento.status = 'confirmado';
+    }
+
+    await agendamento.save();
+    res.json({ agendamento });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // 3. Caixa do dia (RF26 / RF28)
 proPanelRouter.get('/financeiro/hoje', async (req: AuthenticatedRequest, res, next) => {
   try {

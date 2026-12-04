@@ -59,8 +59,9 @@ const paginaConfigSchema = z.object({
 const servicoSchema = z.object({
   _id: z.string().optional(),
   nome: z.string().trim().min(2).max(80),
-  duracaoMin: z.coerce.number().int().min(15).max(360),
+  duracaoMin: z.coerce.number().int().min(15).max(480),
   preco: z.coerce.number().min(0),
+  sinalPixValor: z.coerce.number().min(0).optional().default(0),
   ativo: z.boolean().default(true),
   ordem: z.coerce.number().int().default(0)
 });
@@ -76,6 +77,19 @@ const horarioDiaSchema = z.object({
 const updateProfileSchema = z.object({
   nome: z.string().trim().min(2).max(100).optional(),
   nomeFantasia: z.string().trim().min(2).max(100).optional(),
+  categoria: z
+    .enum([
+      'manicure',
+      'cabelo',
+      'trancista',
+      'estetica',
+      'massoterapia',
+      'sobrancelha_cilios',
+      'maquiagem',
+      'depilacao',
+      'outros'
+    ])
+    .optional(),
   slug: z.string().trim().min(3).max(48).optional(),
   travarSlug: z.boolean().optional(),
   fotoUrl: imageStringSchema.optional(),
@@ -94,7 +108,14 @@ const updateProfileSchema = z.object({
     .object({
       limiteCancelamentoHoras: z.union([z.literal(2), z.literal(6), z.literal(12), z.literal(24)]).optional(),
       lembrete24hAtivo: z.boolean().optional(),
-      faltasParaConfirmacao1h: z.number().int().min(1).max(5).optional()
+      faltasParaConfirmacao1h: z.number().int().min(1).max(5).optional(),
+      intervaloEntreAtendimentosMin: z
+        .union([z.literal(0), z.literal(10), z.literal(15), z.literal(30)])
+        .optional(),
+      modalidadeAtendimento: z.enum(['espaco_proprio', 'domicilio', 'ambos']).optional(),
+      taxaDeslocamento: z.coerce.number().min(0).optional(),
+      chavePix: z.string().trim().max(140).optional(),
+      perguntasPreTriagem: z.array(z.string().trim().min(2).max(120)).max(3).optional()
     })
     .optional()
 });
@@ -165,6 +186,7 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
 
     if (data.nome !== undefined) profissional.nome = data.nome;
     if (data.nomeFantasia !== undefined) profissional.nomeFantasia = data.nomeFantasia;
+    if (data.categoria !== undefined) profissional.categoria = data.categoria;
     if (data.fotoUrl !== undefined) profissional.fotoUrl = data.fotoUrl || undefined;
     if (data.capaUrl !== undefined) profissional.capaUrl = data.capaUrl || undefined;
     if (data.bio !== undefined) profissional.bio = data.bio;
@@ -206,6 +228,7 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
         nome: s.nome,
         duracaoMin: s.duracaoMin,
         preco: s.preco,
+        sinalPixValor: s.sinalPixValor ?? 0,
         ativo: s.ativo,
         ordem: s.ordem ?? idx
       }));
@@ -226,6 +249,22 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
       }
       if (data.configAgenda.faltasParaConfirmacao1h !== undefined) {
         profissional.configAgenda.faltasParaConfirmacao1h = data.configAgenda.faltasParaConfirmacao1h;
+      }
+      if (data.configAgenda.intervaloEntreAtendimentosMin !== undefined) {
+        profissional.configAgenda.intervaloEntreAtendimentosMin =
+          data.configAgenda.intervaloEntreAtendimentosMin;
+      }
+      if (data.configAgenda.modalidadeAtendimento !== undefined) {
+        profissional.configAgenda.modalidadeAtendimento = data.configAgenda.modalidadeAtendimento;
+      }
+      if (data.configAgenda.taxaDeslocamento !== undefined) {
+        profissional.configAgenda.taxaDeslocamento = data.configAgenda.taxaDeslocamento;
+      }
+      if (data.configAgenda.chavePix !== undefined) {
+        profissional.configAgenda.chavePix = data.configAgenda.chavePix;
+      }
+      if (data.configAgenda.perguntasPreTriagem !== undefined) {
+        profissional.configAgenda.perguntasPreTriagem = data.configAgenda.perguntasPreTriagem;
       }
     }
 

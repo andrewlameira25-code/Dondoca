@@ -1,6 +1,17 @@
-import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from 'lucide-react';
+import {
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  MapPin,
+  MessageCircle,
+  Wallet,
+  XCircle
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import '../features/landing/landing.css';
 import {
   ApiError,
   BookingSummary,
@@ -29,6 +40,7 @@ export function BookingTokenPage() {
   const [booking, setBooking] = useState<BookingSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [copiedPix, setCopiedPix] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
 
@@ -74,7 +86,7 @@ export function BookingTokenPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-sm text-slate-500">
+      <main className="dondoca-landing flex min-h-screen items-center justify-center p-6 text-sm text-[#635652]">
         Carregando detalhes do agendamento...
       </main>
     );
@@ -82,21 +94,21 @@ export function BookingTokenPage() {
 
   if (!booking) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Link inválido</h1>
-          <p className="mt-1 text-sm text-slate-600">{error || 'Agendamento não encontrado.'}</p>
+      <main className="dondoca-landing flex min-h-screen items-center justify-center p-6">
+        <div className="dondoca-card-editorial max-w-sm p-6 text-center">
+          <h1 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Link inválido</h1>
+          <p className="mt-1 text-sm text-[#635652]">{error || 'Agendamento não encontrado.'}</p>
         </div>
       </main>
     );
   }
 
   const statusBadge = {
-    pendente: 'bg-amber-100 text-amber-800',
-    confirmado: 'bg-emerald-100 text-emerald-800',
-    concluido: 'bg-blue-100 text-blue-800',
-    cancelado: 'bg-red-100 text-red-800',
-    falta: 'bg-slate-200 text-slate-700'
+    pendente: 'bg-[#FEF6E7] text-[#B45309]',
+    confirmado: 'bg-[#EBF7F0] text-[#177245]',
+    concluido: 'bg-[#EEF2FF] text-[#3730A3]',
+    cancelado: 'bg-red-50 text-red-700',
+    falta: 'bg-[#F4EEE8] text-[#635652]'
   }[booking.status];
 
   const statusLabel = {
@@ -107,53 +119,117 @@ export function BookingTokenPage() {
     falta: 'Falta registrada'
   }[booking.status];
 
+  const whatsappComprovanteUrl = booking.profissional.whatsapp
+    ? `https://wa.me/${booking.profissional.whatsapp}?text=${encodeURIComponent(
+        `Oi ${booking.profissional.nomeFantasia}! Segue o comprovante do sinal Pix (${formatCurrency(
+          booking.sinalPix?.valor || 0
+        )}) para meu horário de ${booking.servico.nome} em ${formatBelemDateTime(booking.dataHora)}.`
+      )}`
+    : null;
+
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8">
+    <main className="dondoca-landing min-h-screen px-4 py-8">
       <div className="mx-auto max-w-md space-y-4">
-        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="dondoca-card-editorial space-y-4 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadge}`}>
               {statusLabel}
             </span>
-            <span className="text-xs text-slate-400">Dondocca</span>
+            <span className="text-xs font-semibold text-[#8E817C]">Dondocca</span>
           </div>
 
           <div>
-            <h1 className="text-xl font-bold text-slate-900">{booking.profissional.nomeFantasia}</h1>
-            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
-              <MapPin className="h-3.5 w-3.5" />
-              {booking.profissional.bairro}
-              {booking.profissional.rua ? ` • ${booking.profissional.rua}` : ''}
+            <h1 className="dondoca-titulo text-2xl font-bold text-[#1F1918]">
+              {booking.profissional.nomeFantasia}
+            </h1>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#635652]">
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              {booking.modalidade === 'domicilio'
+                ? `Domicílio: ${booking.enderecoDomicilio || booking.profissional.bairro}`
+                : `${booking.profissional.bairro}${booking.profissional.rua ? ` • ${booking.profissional.rua}` : ''}`}
             </p>
           </div>
 
-          <div className="space-y-2 rounded-xl bg-slate-50 p-3.5 text-sm">
+          <div className="space-y-2 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Serviço</span>
-              <strong className="text-slate-900">{booking.servico.nome}</strong>
+              <span className="text-[#635652]">Serviço</span>
+              <strong className="text-[#1F1918]">{booking.servico.nome}</strong>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">Valor</span>
-              <strong className="text-slate-900">{formatCurrency(booking.servico.preco)}</strong>
+              <span className="text-[#635652]">Valor total</span>
+              <strong className="text-[#1F1918]">{formatCurrency(booking.servico.preco)}</strong>
             </div>
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                <Calendar className="h-3.5 w-3.5" /> Quando
+              <span className="inline-flex items-center gap-1 text-[#635652]">
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" /> Quando
               </span>
-              <strong className="capitalize text-slate-900">
+              <strong className="capitalize text-[#1F1918]">
                 {formatBelemDateTime(booking.dataHora)}
               </strong>
             </div>
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                <Clock className="h-3.5 w-3.5" /> Duração
+              <span className="inline-flex items-center gap-1 text-[#635652]">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" /> Duração
               </span>
-              <span className="text-slate-800">{booking.servico.duracaoMin} min</span>
+              <span className="text-[#1F1918]">{booking.servico.duracaoMin} min</span>
             </div>
           </div>
 
+          {/* Bloco Sinal de Garantia via Pix (RF46) */}
+          {booking.sinalPix && booking.sinalPix.valor > 0 && booking.profissional.chavePix && (
+            <section className="space-y-3 rounded-2xl border border-[#CBEAD7] bg-[#EBF7F0] p-4">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#177245]">
+                  <Wallet className="h-4 w-4" aria-hidden="true" /> Sinal de Garantia via Pix
+                </span>
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#177245]">
+                  {booking.sinalPix.status === 'confirmado'
+                    ? '✓ Sinal confirmado'
+                    : formatCurrency(booking.sinalPix.valor)}
+                </span>
+              </div>
+
+              {booking.sinalPix.status === 'aguardando' && (
+                <>
+                  <p className="text-xs text-[#177245]">
+                    Para segurar este horário, faça o Pix de{' '}
+                    <strong>{formatCurrency(booking.sinalPix.valor)}</strong> direto para a chave
+                    abaixo e envie o comprovante no WhatsApp:
+                  </p>
+                  <div className="rounded-lg border border-[#CBEAD7] bg-white px-3 py-2 font-mono text-xs font-semibold text-[#1F1918] break-all">
+                    {booking.profissional.chavePix}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(booking.profissional.chavePix || '');
+                        setCopiedPix(true);
+                        setTimeout(() => setCopiedPix(false), 2000);
+                      }}
+                      className="inline-flex items-center justify-center gap-1 rounded-md bg-[#1F1918] py-2 text-xs font-semibold text-white"
+                    >
+                      {copiedPix ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedPix ? 'Chave copiada!' : 'Copiar chave Pix'}
+                    </button>
+                    {whatsappComprovanteUrl && (
+                      <a
+                        href={whatsappComprovanteUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center justify-center gap-1 rounded-md bg-[#177245] py-2 text-xs font-semibold text-white hover:bg-[#125a36]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> Enviar comprovante
+                      </a>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
           {feedback && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] px-3 py-2 text-xs font-medium text-[#177245]">
               {feedback}
             </div>
           )}
@@ -170,12 +246,12 @@ export function BookingTokenPage() {
                 type="button"
                 disabled={actionLoading}
                 onClick={handleConfirm}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="dondoca-cta-primario inline-flex w-full items-center justify-center gap-2 py-3 text-sm font-semibold disabled:opacity-60"
               >
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 {actionLoading ? 'Processando...' : 'Confirmar meu horário'}
               </button>
-              <p className="text-center text-[11px] text-slate-500">
+              <p className="text-center text-[11px] text-[#635652]">
                 Sem confirmação dentro do prazo, o horário volta a ficar livre automaticamente.
               </p>
             </div>
@@ -186,16 +262,16 @@ export function BookingTokenPage() {
               type="button"
               disabled={actionLoading}
               onClick={handleCancel}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-red-200 bg-white py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
             >
-              <XCircle className="h-4 w-4" /> Cancelar agendamento
+              <XCircle className="h-4 w-4" aria-hidden="true" /> Cancelar agendamento
             </button>
           )}
 
           <div className="pt-2 text-center">
             <Link
               to={`/m/${booking.profissional.slug}`}
-              className="text-xs font-semibold text-brand-600 hover:underline"
+              className="text-xs font-semibold text-[#B81D4E] hover:underline"
             >
               ← Voltar para a página de {booking.profissional.nomeFantasia}
             </Link>

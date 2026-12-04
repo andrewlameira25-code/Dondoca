@@ -1,8 +1,14 @@
+import { CategoriaProfissional } from '../data/categorias';
+
+export type { CategoriaProfissional };
+export type ModalidadeAtendimento = 'espaco_proprio' | 'domicilio' | 'ambos';
+
 export interface Servico {
   _id?: string;
   nome: string;
   duracaoMin: number;
   preco: number;
+  sinalPixValor?: number;
   ativo: boolean;
   ordem: number;
 }
@@ -68,10 +74,23 @@ export const BLOCOS_LABELS: Record<BlocoPagina, { titulo: string; descricao: str
   horarios: { titulo: 'Horários de Atendimento', descricao: 'Dias e horários de funcionamento' }
 };
 
+export interface ConfigAgenda {
+  limiteCancelamentoHoras: 2 | 6 | 12 | 24;
+  lembrete24hAtivo: boolean;
+  faltasParaConfirmacao1h: number;
+  intervaloEntreAtendimentosMin: 0 | 10 | 15 | 30;
+  modalidadeAtendimento: ModalidadeAtendimento;
+  taxaDeslocamento?: number;
+  chavePix?: string;
+  perguntasPreTriagem: string[];
+  modoAusenteAte?: string;
+}
+
 export interface Profissional {
   _id: string;
   nome: string;
   nomeFantasia: string;
+  categoria?: CategoriaProfissional;
   slug: string;
   slugTravado: boolean;
   whatsapp: string;
@@ -84,6 +103,7 @@ export interface Profissional {
   temaCor: TemaCor;
   portfolio?: PortfolioItem[];
   paginaConfig?: PaginaConfig;
+  configAgenda?: ConfigAgenda;
   servicos: Servico[];
   horariosFuncionamento: HorariosFuncionamento;
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
@@ -96,6 +116,7 @@ export interface Profissional {
 
 export interface PublicProfissional {
   nomeFantasia: string;
+  categoria?: CategoriaProfissional;
   slug: string;
   fotoUrl?: string;
   capaUrl?: string;
@@ -111,6 +132,10 @@ export interface PublicProfissional {
   portfolio: PortfolioItem[];
   paginaConfig: PaginaConfig;
   whatsappPublico?: string | null;
+  modalidadeAtendimento?: ModalidadeAtendimento;
+  taxaDeslocamento?: number;
+  perguntasPreTriagem?: string[];
+  temChavePix?: boolean;
   horariosFuncionamento: HorariosFuncionamento;
   modoAusenteAte?: string | null;
 }

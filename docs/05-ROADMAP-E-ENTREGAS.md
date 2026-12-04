@@ -52,6 +52,7 @@
 - [x] Landing Page de alta conversão na raiz (`/`): identidade Framboesa Verniz + Fraunces/Plus Jakarta Sans, preview interativo de celular com link ao vivo, simulador de prejuízo com faltas, comparativo assimétrico, FAQ acessível WCAG AA e lazy loading de rotas internas
 - [x] Novo Painel `/painel` responsivo (mobile + desktop 2 colunas): identidade editorial unificada, Encaixe Manual rápido (`POST /pro/agendamentos/manual`), Caixa do Dia (Recebido + Previsto + barra proporcional), Card Próxima Cliente, filtros na Carteira de Clientes, WhatsApp 1-toque, skeletons e toasts
 - [x] Redesign editorial de `/onboarding` (serviços 1-toque, copiar Seg para Ter–Sex + almoço, stepper numerado) e `/m/:slug` (badge Aberta agora em `America/Belem`, compartilhar nativo, skeletons e máscara de WhatsApp)
+- [x] Expansão Multi-Categorias (Pequenas Empreendedoras Autônomas — 9 áreas) + Duração até 8h + Buffer entre atendimentos + Domicílio + Pré-triagem + Sinal Pix direto (Onda 1 + RF46, `docs/07-EXPANSAO-MULTI-CATEGORIAS.md`)
 - [ ] Avaliações 1–5 estrelas com filtro automático + denúncia
 - [ ] Lista de espera + aviso de atraso em massa + modo férias
 - [ ] Clientes sumidas (45+ dias) + resumo mensal + InfinitePay recorrente

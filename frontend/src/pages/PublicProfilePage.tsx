@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { CATEGORIAS_CATALOGO } from '../data/categorias';
 import '../features/landing/landing.css';
 import {
   ApiError,
@@ -120,6 +121,11 @@ export function PublicProfilePage() {
   const [selectedHora, setSelectedHora] = useState<string>('');
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [modalidadeEscolhida, setModalidadeEscolhida] = useState<'espaco_proprio' | 'domicilio'>(
+    'espaco_proprio'
+  );
+  const [enderecoDomicilio, setEnderecoDomicilio] = useState('');
+  const [respostasTriagem, setRespostasTriagem] = useState<Record<string, string>>({});
   const [consentimentoLGPD, setConsentimentoLGPD] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState('');
@@ -130,7 +136,12 @@ export function PublicProfilePage() {
     setError('');
 
     fetchPublicProfile(slug)
-      .then(({ profissional }) => setProfile(profissional))
+      .then(({ profissional }) => {
+        setProfile(profissional);
+        setModalidadeEscolhida(
+          profissional.modalidadeAtendimento === 'domicilio' ? 'domicilio' : 'espaco_proprio'
+        );
+      })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 301 && err.redirectSlug) {
           navigate(`/m/${err.redirectSlug}`, { replace: true });
@@ -190,12 +201,22 @@ export function PublicProfilePage() {
     setBookingError('');
 
     try {
+      const respostasPreTriagem = (profile.perguntasPreTriagem || [])
+        .map((pergunta) => ({
+          pergunta,
+          resposta: (respostasTriagem[pergunta] || '').trim()
+        }))
+        .filter((item) => item.resposta.length > 0);
+
       const { agendamento } = await createPublicBooking(profile.slug, {
         servicoId: selectedService._id,
         data: selectedDate,
         hora: selectedHora,
         nome,
         whatsapp,
+        modalidade: modalidadeEscolhida,
+        enderecoDomicilio: modalidadeEscolhida === 'domicilio' ? enderecoDomicilio : undefined,
+        respostasPreTriagem,
         consentimentoLGPD: true
       });
 
@@ -317,6 +338,11 @@ export function PublicProfilePage() {
                       {formatDuration(servico.duracaoMin)} •{' '}
                       <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
                     </p>
+                    {servico.sinalPixValor && servico.sinalPixValor > 0 && profile.temChavePix && (
+                      <p className="mt-1 inline-block rounded-full bg-[#EBF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#177245]">
+                        Sinal Pix: {formatCurrency(servico.sinalPixValor)}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -533,14 +559,31 @@ export function PublicProfilePage() {
             </h1>
 
             <p
-              className={`mt-1 inline-flex items-center justify-center gap-1 text-xs ${
+              className={`mt-1 inline-flex flex-wrap items-center justify-center gap-1.5 text-xs ${
                 isMinimal ? 'text-[#635652]' : 'text-white/90'
               }`}
             >
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               {profile.bairro}
               {profile.rua ? ` • ${profile.rua}` : ''}
+              {profile.categoria && CATEGORIAS_CATALOGO[profile.categoria]
+                ? ` • ${CATEGORIAS_CATALOGO[profile.categoria].label}`
+                : ''}
             </p>
+            {profile.modalidadeAtendimento && profile.modalidadeAtendimento !== 'espaco_proprio' && (
+              <p
+                className={`mt-1 text-[11px] font-semibold ${
+                  isMinimal ? 'text-[#B81D4E]' : 'text-white/95'
+                }`}
+              >
+                {profile.modalidadeAtendimento === 'domicilio'
+                  ? 'Atendimento a domicílio'
+                  : 'Atendimento no espaço ou a domicílio'}
+                {profile.taxaDeslocamento && profile.taxaDeslocamento > 0
+                  ? ` (taxa ${formatCurrency(profile.taxaDeslocamento)})`
+                  : ''}
+              </p>
+            )}
 
             {profile.bio && (
               <p
@@ -756,6 +799,70 @@ export function PublicProfilePage() {
                     placeholder="(91) 99999-9999"
                     className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
                   />
+
+                  {/* Escolha de modalidade (RF43) */}
+                  {profile.modalidadeAtendimento === 'ambos' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'espaco_proprio', label: 'No espaço' },
+                          { id: 'domicilio', label: 'Em domicílio' }
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setModalidadeEscolhida(opt.id)}
+                          className={`rounded-lg border py-2 text-xs font-semibold ${
+                            modalidadeEscolhida === opt.id
+                              ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                              : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#635652]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {modalidadeEscolhida === 'domicilio' && (
+                    <input
+                      type="text"
+                      required
+                      value={enderecoDomicilio}
+                      onChange={(e) => setEnderecoDomicilio(e.target.value)}
+                      placeholder="Endereço completo para atendimento em domicílio"
+                      className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
+                    />
+                  )}
+
+                  {/* Perguntas de pré-triagem (RF44) */}
+                  {(profile.perguntasPreTriagem || []).map((pergunta) => (
+                    <div key={pergunta} className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-[#635652]">
+                        {pergunta}
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={300}
+                        value={respostasTriagem[pergunta] || ''}
+                        onChange={(e) =>
+                          setRespostasTriagem((prev) => ({ ...prev, [pergunta]: e.target.value }))
+                        }
+                        placeholder="Sua resposta..."
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-xs text-[#1F1918]"
+                      />
+                    </div>
+                  ))}
+
+                  {selectedService.sinalPixValor &&
+                    selectedService.sinalPixValor > 0 &&
+                    profile.temChavePix && (
+                      <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] p-3 text-xs text-[#177245]">
+                        Este serviço solicita <strong>sinal via Pix de {formatCurrency(selectedService.sinalPixValor)}</strong>{' '}
+                        direto para {profile.nomeFantasia} na próxima tela.
+                      </div>
+                    )}
 
                   <label className="flex items-start gap-2 text-[11px] text-[#635652]">
                     <input

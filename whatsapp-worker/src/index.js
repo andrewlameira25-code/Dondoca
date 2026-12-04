@@ -291,6 +291,44 @@ app.get('/instance/connectionState/:instanceName', (req, res) => {
   });
 });
 
+function buildBrazilPhoneCandidates(digits) {
+  const clean = String(digits || '').replace(/\D/g, '');
+  if (!clean) return [];
+
+  const candidates = new Set([clean]);
+
+  // Brasil com 13 dígitos (55 + DDD + 9 + 8 dígitos) → testa também sem o 9º dígito
+  if (clean.startsWith('55') && clean.length === 13 && clean[4] === '9') {
+    const withoutNine = `${clean.slice(0, 4)}${clean.slice(5)}`;
+    candidates.add(withoutNine);
+  }
+
+  // Brasil com 12 dígitos (55 + DDD + 8 dígitos) → testa também com o 9º dígito
+  if (clean.startsWith('55') && clean.length === 12) {
+    const withNine = `${clean.slice(0, 4)}9${clean.slice(4)}`;
+    candidates.add(withNine);
+  }
+
+  return Array.from(candidates);
+}
+
+async function resolveWhatsAppJid(sock, rawDigits) {
+  const candidates = buildBrazilPhoneCandidates(rawDigits);
+  if (!candidates.length) return null;
+
+  try {
+    const results = await sock.onWhatsApp(...candidates);
+    const match = Array.isArray(results) ? results.find((r) => r?.exists && r?.jid) : null;
+    if (match?.jid) {
+      return match.jid;
+    }
+    return null;
+  } catch (err) {
+    console.warn(`[Worker:WARN] Falha em onWhatsApp(${rawDigits}):`, err?.message || err);
+    return `${candidates[0]}@s.whatsapp.net`;
+  }
+}
+
 // POST /message/sendText/:instanceName
 app.post('/message/sendText/:instanceName', async (req, res) => {
   try {
@@ -305,22 +343,41 @@ app.post('/message/sendText/:instanceName', async (req, res) => {
 
     const entry = instances.get(instanceName);
     if (!entry || entry.state !== 'open' || !entry.sock) {
+      console.warn(`[Worker:FAIL] instance=${instanceName} to=${numberDigits} motivo=nao_conectado`);
       res.status(409).json({ message: 'WhatsApp desta profissional não está conectado.' });
       return;
     }
 
+    const resolvedJid = await resolveWhatsAppJid(entry.sock, numberDigits);
+    if (!resolvedJid) {
+      console.warn(`[Worker:FAIL] instance=${instanceName} to=${numberDigits} motivo=numero_sem_whatsapp`);
+      res.status(404).json({
+        message: `O número ${numberDigits} não foi encontrado no WhatsApp.`
+      });
+      return;
+    }
+
+    console.log(
+      `[Worker:SEND] instance=${instanceName} input=${numberDigits} resolvedJid=${resolvedJid} chars=${text.length}`
+    );
+
     const sent = await enqueueSend(entry, async () => {
-      const jid = `${numberDigits}@s.whatsapp.net`;
-      return entry.sock.sendMessage(jid, { text });
+      return entry.sock.sendMessage(resolvedJid, { text });
     });
+
+    const msgId = sent?.key?.id || `baileys_${Date.now()}`;
+    console.log(`[Worker:SENT] instance=${instanceName} jid=${resolvedJid} msgId=${msgId}`);
 
     res.json({
       key: {
-        id: sent?.key?.id || `baileys_${Date.now()}`
-      }
+        id: msgId
+      },
+      resolvedJid
     });
   } catch (err) {
-    res.status(500).json({ message: err instanceof Error ? err.message : 'Falha ao enviar mensagem.' });
+    const msg = err instanceof Error ? err.message : 'Falha ao enviar mensagem.';
+    console.error(`[Worker:ERROR] sendText falhou:`, msg);
+    res.status(500).json({ message: msg });
   }
 });
 

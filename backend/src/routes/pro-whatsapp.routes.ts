@@ -93,9 +93,13 @@ proWhatsappRouter.post('/test', async (req: AuthenticatedRequest, res, next) => 
       return;
     }
 
+    const status = await getProWhatsappStatus(req.tenantId!);
+    const customTo = typeof req.body?.to === 'string' ? req.body.to.replace(/\D/g, '') : '';
+    const destino = customTo || status.numeroConectado || profissional.whatsapp;
+
     const sendResult = await sendAndLogWhatsApp({
       profissionalId: profissional._id,
-      to: profissional.whatsapp,
+      to: destino,
       tipo: 'teste',
       text: `Teste Dondocca OK! O WhatsApp de ${profissional.nomeFantasia} está conectado e pronto para enviar lembretes automáticos.`
     });
@@ -111,7 +115,8 @@ proWhatsappRouter.post('/test', async (req: AuthenticatedRequest, res, next) => 
     res.json({
       success: true,
       provider: sendResult.provider,
-      message: 'Mensagem de teste enviada para o seu WhatsApp!'
+      destino,
+      message: `Mensagem de teste enviada para ${destino}!`
     });
   } catch (err) {
     next(err);

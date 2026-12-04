@@ -37,3 +37,4 @@ coverage/
 .wwebjs_auth/
 .wwebjs_cache/
 sessions/
+**/sessions/

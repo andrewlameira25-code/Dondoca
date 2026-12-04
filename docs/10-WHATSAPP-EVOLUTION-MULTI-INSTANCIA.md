@@ -39,26 +39,22 @@ Painel (/painel/whatsapp) ou Cron (2h/24h/expiração)
 
 ---
 
-## 3. Como Subir a Evolution API no Servidor Local (Windows)
+## 3. Como Subir o Worker no Servidor Local (Windows — Recomendado SEM Docker)
 
-### Passo 1 — Instalar Docker Desktop (se ainda não tiver)
-No PowerShell (como Administrador):
+### Modo Leve (`whatsapp-worker/` — ~40 MB, zero Docker/WSL/Postgres)
+Na pasta `whatsapp-worker/` do repositório:
 ```powershell
-winget install -e --id Docker.DockerDesktop
-```
-Reinicie o PC se solicitado e abra o **Docker Desktop** até ficar verde (*Engine running*).
-
-### Passo 2 — Subir o container da Evolution API
-Na pasta `infra/evolution/` do repositório:
-```powershell
-cd infra\evolution
+cd whatsapp-worker
 copy .env.example .env
 # Edite o arquivo .env e defina uma EVOLUTION_API_KEY forte
-docker compose up -d
+npm install
+npm start
 ```
-Teste local: abra `http://localhost:8080` no navegador (deve retornar JSON de boas-vindas da Evolution API).
+Teste local: abra `http://localhost:8080` no navegador (deve retornar `{"status":"ok","service":"dondocca-whatsapp-worker","engine":"baileys-node-native"}`).
 
-### Passo 3 — Expor para o Render com Cloudflare Tunnel (HTTPS Grátis)
+*(Alternativa com Docker para VPS Linux: existe também `infra/evolution/docker-compose.yml` com Evolution API v2 + Postgres + Redis.)*
+
+### Expor para o Render com Cloudflare Tunnel (HTTPS Grátis)
 No PowerShell:
 ```powershell
 winget install -e --id Cloudflare.cloudflared

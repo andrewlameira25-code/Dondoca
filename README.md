@@ -21,7 +21,8 @@ Dondoca/
 │   ├── 08-AREA-DO-CLIENTE.md
 │   ├── 09-PAINEL-ADMIN.md
 │   └── 10-WHATSAPP-EVOLUTION-MULTI-INSTANCIA.md
-├── infra/evolution/       # Docker Compose pronto da Evolution API v2 (Baileys)
+├── whatsapp-worker/       # Micro-worker Node.js + Baileys (SEM Docker, ~40 MB, 1 Zap por empreendedora)
+├── infra/evolution/       # Opção Docker Compose da Evolution API v2 (para VPS com Docker)
 ├── backend/               # API Node.js + Express + TypeScript + Mongoose
 └── frontend/              # PWA React 18 + Vite 5 + TypeScript + Tailwind CSS
 ```

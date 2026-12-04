@@ -1,6 +1,7 @@
 import { CalendarCheck2, Clock, ShieldCheck, Smartphone } from 'lucide-react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { AuthPage } from './pages/AuthPage';
+import { BookingTokenPage } from './pages/BookingTokenPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 
@@ -89,6 +90,7 @@ export function App() {
       <Route path="/entrar" element={<AuthPage mode="login" />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/m/:slug" element={<PublicProfilePage />} />
+      <Route path="/agendamento/:token" element={<BookingTokenPage />} />
     </Routes>
   );
 }

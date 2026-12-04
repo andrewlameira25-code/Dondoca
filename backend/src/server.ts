@@ -7,7 +7,7 @@ async function bootstrap() {
   const app = createApp();
 
   app.listen(env.PORT, () => {
-    console.log(`[Dondoca API] Rodando na porta ${env.PORT} (${env.NODE_ENV}) | Fuso: ${env.APP_TIMEZONE}`);
+    console.log(`[Dondoca API] http://localhost:${env.PORT}/api/health (${env.NODE_ENV}) | Fuso: ${env.APP_TIMEZONE}`);
   });
 }
 

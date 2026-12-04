@@ -25,11 +25,11 @@
 - [x] Conexão MongoDB Atlas validada + testes unitários + Commit & Push
 
 ### Entrega 2 — Motor de Agendamento e Anti-Conflito
-- [ ] Models `Cliente`, `Agendamento`, `BloqueioAgenda`
-- [ ] Serviço de cálculo de slots livres (`America/Belem`)
-- [ ] Agendamento público sem login + consentimento LGPD + trava anti-conflito (`409`)
-- [ ] Tela pública de confirmação/cancelamento via `tokenConfirmacao`
-- [ ] Testes automatizados (Vitest): isolamento multi-inquilino + anti-conflito
+- [x] Models `Cliente`, `Agendamento`, `BloqueioAgenda`
+- [x] Serviço de cálculo de slots livres (`America/Belem`)
+- [x] Agendamento público sem login + consentimento LGPD + trava anti-conflito (`409`)
+- [x] Tela pública de confirmação/cancelamento via `tokenConfirmacao` (`/agendamento/:token`)
+- [x] Testes automatizados (Vitest): cálculo de slots, almoço, duração e anti-conflito + Commit & Push
 
 ### Entrega 3 — WhatsApp (`IWhatsAppProvider`) e Workers (`America/Belem`)
 - [ ] Model `MensagemLog`

@@ -86,3 +86,79 @@ export async function updateMyProfile(
 export async function fetchPublicProfile(slug: string): Promise<{ profissional: PublicProfissional }> {
   return request(`/public/m/${encodeURIComponent(slug)}`, { method: 'GET' });
 }
+
+export interface AvailableSlot {
+  hora: string;
+  dataHoraISO: string;
+}
+
+export interface BookingSummary {
+  id: string;
+  status: 'pendente' | 'confirmado' | 'concluido' | 'cancelado' | 'falta';
+  dataHora: string;
+  dataFim: string;
+  expiraConfirmacaoEm?: string;
+  horasParaConfirmar?: number;
+  clienteNome?: string;
+  tokenConfirmacao?: string;
+  servico: {
+    servicoId?: string;
+    nome: string;
+    duracaoMin: number;
+    preco: number;
+  };
+  profissional: {
+    nomeFantasia: string;
+    slug: string;
+    bairro: string;
+    rua?: string;
+    temaCor?: string;
+    limiteCancelamentoHoras?: number;
+  };
+}
+
+export async function fetchAvailableSlots(
+  slug: string,
+  data: string,
+  servicoId: string
+): Promise<{ slots: AvailableSlot[]; pausadaAte?: string }> {
+  const qs = new URLSearchParams({ data, servicoId }).toString();
+  return request(`/public/m/${encodeURIComponent(slug)}/slots?${qs}`, { method: 'GET' });
+}
+
+export async function createPublicBooking(
+  slug: string,
+  payload: {
+    servicoId: string;
+    data: string;
+    hora: string;
+    nome: string;
+    whatsapp: string;
+    consentimentoLGPD: true;
+  }
+): Promise<{ agendamento: BookingSummary }> {
+  return request(`/public/m/${encodeURIComponent(slug)}/agendamentos`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchBookingByToken(token: string): Promise<{ agendamento: BookingSummary }> {
+  return request(`/public/agendamentos/${encodeURIComponent(token)}`, { method: 'GET' });
+}
+
+export async function confirmBookingByToken(
+  token: string
+): Promise<{ status: string; message: string }> {
+  return request(`/public/agendamentos/${encodeURIComponent(token)}/confirmar`, {
+    method: 'POST'
+  });
+}
+
+export async function cancelBookingByToken(
+  token: string
+): Promise<{ status: string; message: string }> {
+  return request(`/public/agendamentos/${encodeURIComponent(token)}/cancelar`, {
+    method: 'POST'
+  });
+}

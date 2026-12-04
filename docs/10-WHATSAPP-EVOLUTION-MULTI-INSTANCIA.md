@@ -42,7 +42,10 @@ Painel (/painel/whatsapp) ou Cron (2h/24h/expiração)
 ## 3. Como Subir o Worker no Servidor Local (Windows — Recomendado SEM Docker)
 
 ### Modo Leve (`whatsapp-worker/` — ~40 MB, zero Docker/WSL/Postgres)
-Na pasta `whatsapp-worker/` do repositório:
+
+**Atalho 1-clique (Windows):** dê duplo clique em **`iniciar-whatsapp-dondocca.bat`** na raiz do projeto. Ele abre automaticamente o Worker (porta `8080`, com auto-restart) e o Cloudflare Tunnel (HTTPS para o Render).
+
+Ou manualmente na pasta `whatsapp-worker/`:
 ```powershell
 cd whatsapp-worker
 copy .env.example .env

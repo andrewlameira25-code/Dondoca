@@ -1,11 +1,14 @@
 import { CalendarCheck2, Clock, ShieldCheck, Smartphone } from 'lucide-react';
-import { Route, Routes, useParams } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
+import { AuthPage } from './pages/AuthPage';
+import { OnboardingPage } from './pages/OnboardingPage';
+import { PublicProfilePage } from './pages/PublicProfilePage';
 
 function HomePage() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-brand-50 to-white px-4 py-10">
       <div className="mx-auto max-w-md space-y-6">
-        <header className="space-y-2 text-center">
+        <header className="space-y-3 text-center">
           <span className="inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
             Dondoca • Agenda da Manicure
           </span>
@@ -15,6 +18,21 @@ function HomePage() {
           <p className="text-sm text-slate-600">
             14 dias grátis sem cartão. Depois R$ 10/mês fixo, sem comissão.
           </p>
+
+          <div className="flex flex-col gap-2 pt-2">
+            <Link
+              to="/cadastro"
+              className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              Criar minha página grátis (14 dias)
+            </Link>
+            <Link
+              to="/entrar"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Já tenho conta — Entrar
+            </Link>
+          </div>
         </header>
 
         <section className="grid gap-3">
@@ -58,26 +76,6 @@ function HomePage() {
             </div>
           </div>
         </section>
-
-        <footer className="rounded-xl bg-slate-900 p-4 text-center text-xs text-slate-200">
-          Fundação do MVP pronta (Entrega 0). Próxima entrega: Cadastro, Onboarding e página pública{' '}
-          <code className="font-mono text-brand-100">/m/:slug</code>.
-        </footer>
-      </div>
-    </main>
-  );
-}
-
-function PublicProfilePlaceholder() {
-  const { slug } = useParams();
-  return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Página Pública</p>
-        <h1 className="mt-1 text-xl font-bold text-slate-900">/m/{slug}</h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Rota pública pronta para receber o perfil da manicure e agendamento sem login na Entrega 1.
-        </p>
       </div>
     </main>
   );
@@ -87,7 +85,10 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
-      <Route path="/m/:slug" element={<PublicProfilePlaceholder />} />
+      <Route path="/cadastro" element={<AuthPage mode="register" />} />
+      <Route path="/entrar" element={<AuthPage mode="login" />} />
+      <Route path="/onboarding" element={<OnboardingPage />} />
+      <Route path="/m/:slug" element={<PublicProfilePage />} />
     </Routes>
   );
 }

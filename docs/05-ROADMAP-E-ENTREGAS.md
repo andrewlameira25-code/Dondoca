@@ -19,9 +19,10 @@
 - [x] Build verificado + Commit & Push inicial
 
 ### Entrega 1 — Cadastro, Onboarding e Página Pública (`/m/:slug`)
-- [ ] Model `Profissional` + Auth JWT (`/auth/register`, `/auth/login`, `/pro/me`)
-- [ ] Wizard de onboarding em 4 telas no frontend (serviços, horários, perfil, slug)
-- [ ] Página pública `/m/:slug` mobile-first otimizada para 3G
+- [x] Model `Profissional` + Auth JWT (`/auth/register`, `/auth/login`, `/pro/me`)
+- [x] Wizard de onboarding em 4 telas no frontend (serviços, horários, perfil, slug)
+- [x] Página pública `/m/:slug` mobile-first otimizada para 3G
+- [x] Conexão MongoDB Atlas validada + testes unitários + Commit & Push
 
 ### Entrega 2 — Motor de Agendamento e Anti-Conflito
 - [ ] Models `Cliente`, `Agendamento`, `BloqueioAgenda`

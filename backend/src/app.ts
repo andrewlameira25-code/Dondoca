@@ -1,9 +1,12 @@
 import cors from 'cors';
-import express from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { getDatabaseStatus } from './config/database';
 import { env } from './config/env';
+import { authRouter } from './routes/auth.routes';
+import { proRouter } from './routes/pro.routes';
+import { publicRouter } from './routes/public.routes';
 
 export function createApp() {
   const app = express();
@@ -38,6 +41,18 @@ export function createApp() {
       database: getDatabaseStatus(),
       whatsappProvider: env.WHATSAPP_PROVIDER,
       timestamp: new Date().toISOString()
+    });
+  });
+
+  app.use('/api/auth', authRouter);
+  app.use('/api/pro', proRouter);
+  app.use('/api/public', publicRouter);
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('[API Error]', err);
+    res.status(500).json({
+      error: 'INTERNAL_SERVER_ERROR',
+      message: 'Ocorreu um erro inesperado. Tente novamente.'
     });
   });
 

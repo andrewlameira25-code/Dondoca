@@ -195,18 +195,54 @@ clientRouter.get(
         .lean();
 
       const now = new Date();
-      const proximos: typeof todos = [];
-      const historico: typeof todos = [];
+      const proximos: unknown[] = [];
+      const historico: unknown[] = [];
 
       for (const item of todos) {
+        const pro = item.profissionalId as unknown as {
+          nomeFantasia?: string;
+          slug?: string;
+          categoria?: string;
+          bairro?: string;
+          rua?: string;
+          fotoUrl?: string;
+          whatsapp?: string;
+        } | null;
+
+        const formatted = {
+          id: String(item._id),
+          status: item.status,
+          dataHora: item.dataHora,
+          dataFim: item.dataFim,
+          tokenConfirmacao: item.tokenConfirmacao,
+          modalidade: item.modalidade || 'espaco_proprio',
+          enderecoDomicilio: item.enderecoDomicilio,
+          sinalPix: item.sinalPix || null,
+          servico: {
+            nome: item.servicoSnapshot?.nome || 'Atendimento',
+            duracaoMin: item.servicoSnapshot?.duracaoMin || 60,
+            preco: item.servicoSnapshot?.preco || 0
+          },
+          profissional: {
+            nomeFantasia: pro?.nomeFantasia || 'Espaço Dondocca',
+            slug: pro?.slug || '',
+            categoria: pro?.categoria || 'manicure',
+            bairro: pro?.bairro || '',
+            fotoUrl: pro?.fotoUrl,
+            whatsapp: pro?.whatsapp
+          }
+        };
+
         if (['pendente', 'confirmado'].includes(item.status) && new Date(item.dataHora) >= now) {
-          proximos.push(item);
+          proximos.push(formatted);
         } else {
-          historico.push(item);
+          historico.push(formatted);
         }
       }
 
-      proximos.sort((a, b) => new Date(a.dataHora).getTime() - new Date(b.dataHora).getTime());
+      (proximos as { dataHora: Date }[]).sort(
+        (a, b) => new Date(a.dataHora).getTime() - new Date(b.dataHora).getTime()
+      );
 
       res.json({ proximos, historico });
     } catch (err) {

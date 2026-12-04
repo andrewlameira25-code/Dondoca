@@ -345,13 +345,17 @@ export function ClienteAreaPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold text-[#B81D4E]">
-                        {item.profissional.nomeFantasia}
+                        {item.profissional?.nomeFantasia || 'Espaço Dondocca'}
                       </p>
-                      <h2 className="text-sm font-bold text-[#1F1918]">{item.servico.nome}</h2>
+                      <h2 className="text-sm font-bold text-[#1F1918]">
+                        {item.servico?.nome || 'Atendimento'}
+                      </h2>
                       <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#635652]">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="capitalize">{formatBelemDateTime(item.dataHora)}</span> •{' '}
-                        <strong className="text-[#1F1918]">{formatCurrency(item.servico.preco)}</strong>
+                        <strong className="text-[#1F1918]">
+                          {formatCurrency(item.servico?.preco ?? 0)}
+                        </strong>
                       </p>
                     </div>
                     <span
@@ -468,16 +472,18 @@ export function ClienteAreaPage() {
                 >
                   <div>
                     <p className="text-xs font-semibold text-[#B81D4E]">
-                      {item.profissional.nomeFantasia}
+                      {item.profissional?.nomeFantasia || 'Espaço Dondocca'}
                     </p>
-                    <p className="text-sm font-bold text-[#1F1918]">{item.servico.nome}</p>
+                    <p className="text-sm font-bold text-[#1F1918]">
+                      {item.servico?.nome || 'Atendimento'}
+                    </p>
                     <p className="text-[11px] capitalize text-[#635652]">
                       {formatBelemDateTime(item.dataHora)}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs font-bold text-[#1F1918]">
-                      {formatCurrency(item.servico.preco)}
+                      {formatCurrency(item.servico?.preco ?? 0)}
                     </p>
                     <span className="text-[11px] capitalize text-[#635652]">{item.status}</span>
                   </div>

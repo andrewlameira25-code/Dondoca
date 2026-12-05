@@ -15,6 +15,7 @@ import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/suppo
 import { ComparativoCadernoVsDondoca } from './ComparativoCadernoVsDondoca';
 import { FaqManicure } from './FaqManicure';
 import { SimuladorPerdaFaltas } from './SimuladorPerdaFaltas';
+import { VitrineCategoriasVisual } from './VitrineCategoriasVisual';
 import { VitrineCelularPreview } from './VitrineCelularPreview';
 import './landing.css';
 
@@ -138,6 +139,9 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* VITRINE VISUAL DAS 8 ÁREAS DA BELEZA E BEM-ESTAR */}
+        <VitrineCategoriasVisual />
+
         {/* SIMULADOR DE PREJUÍZO COM FALTAS (ROI IMEDIATO) */}
         <SimuladorPerdaFaltas />
 
@@ -238,21 +242,34 @@ export function LandingPage() {
         {/* PREÇO ÚNICO E TRANSPARENTE */}
         <section
           aria-labelledby="titulo-preco"
-          className="rounded-3xl bg-[#1F1918] px-6 py-10 text-white sm:px-10 sm:py-12"
+          className="overflow-hidden rounded-3xl bg-[#1F1918] px-6 py-10 text-white sm:px-10 sm:py-12"
         >
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-3 lg:col-span-7">
-              <span className="inline-block rounded-full bg-[#B81D4E] px-3 py-1 text-xs font-semibold text-white">
-                Preço justo de verdade
-              </span>
-              <h2 id="titulo-preco" className="dondoca-titulo text-3xl font-bold sm:text-4xl">
-                14 dias grátis. Depois, R$ 10 por mês e nada mais.
-              </h2>
-              <p className="text-sm text-[#D6CBC4] sm:text-base">
-                Outros apps cobram R$ 80 a R$ 150 por mês ou mordem comissão em cada atendimento que
-                você faz. O Dondocca foi desenhado para caber no bolso de quem trabalha por conta
-                própria.
-              </p>
+            <div className="space-y-4 lg:col-span-7">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                <div className="space-y-3">
+                  <span className="inline-block rounded-full bg-[#B81D4E] px-3 py-1 text-xs font-semibold text-white">
+                    Preço justo de verdade
+                  </span>
+                  <h2 id="titulo-preco" className="dondoca-titulo text-3xl font-bold sm:text-4xl">
+                    14 dias grátis. Depois, R$ 10 por mês e nada mais.
+                  </h2>
+                  <p className="text-sm text-[#D6CBC4] sm:text-base">
+                    Outros apps cobram R$ 80 a R$ 150 por mês ou mordem comissão em cada atendimento
+                    que você faz. O Dondocca foi desenhado para caber no bolso de quem trabalha por
+                    conta própria.
+                  </p>
+                </div>
+                <div className="mx-auto w-36 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-[#FAF7F4] shadow-lg sm:mx-0 sm:w-40">
+                  <img
+                    src="/images/landing/celular-dondocca.jpg"
+                    alt="Link próprio Dondocca no celular"
+                    loading="lazy"
+                    decoding="async"
+                    className="aspect-[4/5] w-full object-cover"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="rounded-2xl bg-white p-6 text-[#1F1918] lg:col-span-5">

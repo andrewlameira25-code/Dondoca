@@ -34,9 +34,11 @@ publicRouter.get('/push/vapid-key', (_req, res) => {
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^\d{2}:\d{2}$/;
 
-const createBookingSchema = z.object({
-  servicoId: z.string().min(1, 'Selecione um serviço'),
-  data: z.string().regex(dateRegex, 'Data inválida (use YYYY-MM-DD)'),
+const createBookingSchema = z
+  .object({
+    servicoId: z.string().min(1).optional(),
+    servicoIds: z.array(z.string().min(1)).min(1).max(6).optional(),
+    data: z.string().regex(dateRegex, 'Data inválida (use YYYY-MM-DD)'),
   hora: z.string().regex(timeRegex, 'Horário inválido (use HH:mm)'),
   nome: z.string().trim().min(2, 'Informe seu nome').max(100),
   whatsapp: z.string().trim().min(10, 'Informe um WhatsApp válido com DDD'),
@@ -57,7 +59,10 @@ const createBookingSchema = z.object({
     errorMap: () => ({ message: 'É necessário aceitar o uso dos dados para agendar.' })
   }),
   origem: z.enum(['link_proprio', 'hub', 'qr']).optional().default('link_proprio')
-});
+})
+  .refine((d) => Boolean(d.servicoId || (d.servicoIds && d.servicoIds.length > 0)), {
+    message: 'Selecione ao menos um serviço.'
+  });
 
 publicRouter.get('/m/:slug', async (req, res, next) => {
   try {
@@ -146,9 +151,13 @@ publicRouter.get('/m/:slug/slots', async (req, res, next) => {
   try {
     const slug = slugify(req.params.slug);
     const data = String(req.query.data || '');
-    const servicoId = String(req.query.servicoId || '');
+    const rawIds = String(req.query.servicoIds || req.query.servicoId || '');
+    const requestedIds = rawIds
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
 
-    if (!dateRegex.test(data) || !servicoId) {
+    if (!dateRegex.test(data) || requestedIds.length === 0) {
       res.status(400).json({
         error: 'VALIDATION_ERROR',
         message: 'Informe data (YYYY-MM-DD) e servicoId.'
@@ -170,13 +179,19 @@ publicRouter.get('/m/:slug/slots', async (req, res, next) => {
       }
     }
 
-    const servico = (profissional.servicos || []).find(
-      (s) => s.ativo && String(s._id) === servicoId
-    );
-    if (!servico) {
+    const servicosEscolhidos = requestedIds
+      .map((id) => (profissional.servicos || []).find((s) => s.ativo && String(s._id) === id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+    if (servicosEscolhidos.length === 0) {
       res.status(404).json({ error: 'SERVICE_NOT_FOUND', message: 'Serviço não encontrado.' });
       return;
     }
+
+    const duracaoTotalMin = Math.min(
+      480,
+      servicosEscolhidos.reduce((acc, s) => acc + s.duracaoMin, 0)
+    );
 
     const now = new Date();
     const dayBounds = getBelemDayBounds(data);
@@ -217,7 +232,7 @@ publicRouter.get('/m/:slug/slots', async (req, res, next) => {
     const slots = calculateAvailableSlots({
       dateYMD: data,
       horarioDia,
-      duracaoMin: servico.duracaoMin,
+      duracaoMin: duracaoTotalMin,
       bufferMin,
       occupiedIntervals,
       now
@@ -252,6 +267,7 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     const now = new Date();
     const {
       servicoId,
+      servicoIds,
       data,
       hora,
       nome,
@@ -278,11 +294,29 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       return;
     }
 
-    const servico = profissional.servicos.find((s) => s.ativo && String(s._id) === servicoId);
-    if (!servico) {
+    const idsList =
+      servicoIds && servicoIds.length > 0
+        ? Array.from(new Set(servicoIds))
+        : servicoId
+          ? servicoId.split(',').map((id) => id.trim()).filter(Boolean)
+          : [];
+
+    const servicosEscolhidos = idsList
+      .map((id) => profissional.servicos.find((s) => s.ativo && String(s._id) === id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+    if (servicosEscolhidos.length === 0) {
       res.status(404).json({ error: 'SERVICE_NOT_FOUND', message: 'Serviço não encontrado.' });
       return;
     }
+
+    const servico = {
+      _id: servicosEscolhidos.map((s) => String(s._id)).join(','),
+      nome: servicosEscolhidos.map((s) => s.nome).join(' + '),
+      duracaoMin: Math.min(480, servicosEscolhidos.reduce((acc, s) => acc + s.duracaoMin, 0)),
+      preco: servicosEscolhidos.reduce((acc, s) => acc + s.preco, 0),
+      sinalPixValor: servicosEscolhidos.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0)
+    };
 
     // Limite do plano Free (RF36: 15 agendamentos/mês)
     if (profissional.statusAssinatura === 'free') {

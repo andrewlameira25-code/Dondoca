@@ -125,6 +125,9 @@ export interface IProfissional extends Document {
   trialTerminaEm?: Date;
   assinaturaValidaAte?: Date;
   avisoRenovacaoEnviadoEm?: Date;
+  indicadoPor?: mongoose.Types.ObjectId;
+  indicacaoRecompensada?: boolean;
+  totalIndicacoesConvertidas: number;
   onboardingConcluido: boolean;
   optInHub: boolean;
   seloVerificado: boolean;
@@ -253,6 +256,9 @@ const ProfissionalSchema = new Schema<IProfissional>(
     trialTerminaEm: { type: Date },
     assinaturaValidaAte: { type: Date },
     avisoRenovacaoEnviadoEm: { type: Date },
+    indicadoPor: { type: Schema.Types.ObjectId, ref: 'Profissional', index: true },
+    indicacaoRecompensada: { type: Boolean, default: false },
+    totalIndicacoesConvertidas: { type: Number, default: 0, min: 0 },
     onboardingConcluido: { type: Boolean, default: false },
     optInHub: { type: Boolean, default: false },
     seloVerificado: { type: Boolean, default: false },

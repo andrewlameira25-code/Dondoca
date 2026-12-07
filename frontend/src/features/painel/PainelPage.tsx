@@ -15,6 +15,7 @@ import {
   Settings,
   Share2,
   Sparkles,
+  Star,
   Users,
   Wallet
 } from 'lucide-react';
@@ -36,8 +37,12 @@ import {
   fetchClientes,
   fetchMyProfile,
   fetchProBookings,
+  fetchProReviews,
+  fetchProSystemMeta,
   getToken,
   ProBookingItem,
+  ProReviewItem,
+  ProSystemMeta,
   rescheduleProBooking,
   updateProBookingStatus
 } from '../../lib/api';
@@ -50,7 +55,9 @@ import '../landing/landing.css';
 import { AssinaturaBanner } from './AssinaturaBanner';
 import { BloqueiosView } from './BloqueiosView';
 import { CaixaDoDiaCard } from './CaixaDoDiaCard';
+import { CardAvaliacaoStatusModal } from './CardAvaliacaoStatusModal';
 import { CarteiraClientesView } from './CarteiraClientesView';
+import { IndiqueGanheCard } from './IndiqueGanheCard';
 import { ModalEncaixeManual } from './ModalEncaixeManual';
 
 type AbaPainel = 'hoje' | 'clientes' | 'bloqueios';
@@ -161,6 +168,19 @@ export function PainelPage() {
   const [reschedulingId, setReschedulingId] = useState<string | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState(hojeYMD);
   const [rescheduleHora, setRescheduleHora] = useState('14:00');
+  const [reviews, setReviews] = useState<ProReviewItem[]>([]);
+  const [selectedReviewCard, setSelectedReviewCard] = useState<ProReviewItem | null>(null);
+  const [sysMeta, setSysMeta] = useState<ProSystemMeta | null>(null);
+
+  useEffect(() => {
+    if (!pro) return;
+    fetchProReviews()
+      .then(({ avaliacoes }) => setReviews(avaliacoes))
+      .catch(() => undefined);
+    fetchProSystemMeta()
+      .then((meta) => setSysMeta(meta))
+      .catch(() => undefined);
+  }, [pro?._id]);
   const [showEncaixeModal, setShowEncaixeModal] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
@@ -396,6 +416,14 @@ export function PainelPage() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6">
+        {sysMeta?.avisoGlobalAtivo && sysMeta.avisoGlobalTexto && (
+          <div
+            role="status"
+            className="rounded-2xl border border-[#B81D4E]/30 bg-[#FDF1F5] px-4 py-3 text-xs font-semibold text-[#1F1918]"
+          >
+            📣 <span className="text-[#B81D4E]">Comunicado Dondocca:</span> {sysMeta.avisoGlobalTexto}
+          </div>
+        )}
         <NotificationPromptBanner role="pro" />
         <PwaInstallBanner audience="pro" />
         <AssinaturaBanner
@@ -503,6 +531,50 @@ export function PainelPage() {
                   </div>
                 </Link>
               </div>
+
+              {sysMeta?.indicacaoAtiva && (
+                <IndiqueGanheCard
+                  slug={pro.slug}
+                  nomeFantasia={pro.nomeFantasia}
+                  diasBonus={sysMeta.diasBonusIndicacao}
+                  totalConvertidas={sysMeta.totalIndicacoesConvertidas}
+                />
+              )}
+
+              {reviews.length > 0 && (
+                <section className="dondoca-card-editorial space-y-2.5 p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F1918]">
+                      <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                      Avaliações recentes ({reviews.length})
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    {reviews.slice(0, 3).map((rev) => (
+                      <div
+                        key={rev._id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#F1EAE3] bg-[#FAF7F4] p-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[#1F1918]">
+                            {rev.clienteNome} • {'★'.repeat(rev.nota)}
+                          </p>
+                          <p className="truncate text-[11px] text-[#635652]">
+                            {rev.comentario || rev.servicoNome}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedReviewCard(rev)}
+                          className="shrink-0 rounded-lg bg-[#1F1918] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#3A2F2D]"
+                        >
+                          Card Status
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
 
             {/* Coluna Direita: Seletor de Data + Encaixe Manual + Fila do Dia */}
@@ -896,6 +968,15 @@ export function PainelPage() {
         forceOpen={tourOpen}
         onFinish={() => setTourOpen(false)}
       />
+
+      {selectedReviewCard && (
+        <CardAvaliacaoStatusModal
+          review={selectedReviewCard}
+          nomeFantasia={pro.nomeFantasia}
+          slug={pro.slug}
+          onClose={() => setSelectedReviewCard(null)}
+        />
+      )}
     </div>
   );
 }

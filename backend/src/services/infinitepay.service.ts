@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { env } from '../config/env';
 import { AssinaturaPagamentoModel } from '../models/AssinaturaPagamento';
 import { ProfissionalModel } from '../models/Profissional';
+import { getSystemConfig } from '../models/SystemConfig';
 import { sendPushToPro } from './push.service';
 
 const INFINITEPAY_CHECKOUT_URL = 'https://api.infinitepay.io/invoices/public/checkout/links';
@@ -42,7 +43,8 @@ export async function createInfinitePaySubscriptionCheckout(
     throw new Error('INFINITEPAY_NOT_CONFIGURED');
   }
 
-  const valorCentavos = input.valorCentavos ?? env.ASSINATURA_PRECO_CENTAVOS;
+  const sysCfg = await getSystemConfig();
+  const valorCentavos = input.valorCentavos ?? sysCfg.precoAssinaturaCentavos;
   const diasAcesso = input.diasAcesso ?? 30;
   const orderNsu = buildOrderNsu(input.profissionalId);
 
@@ -233,7 +235,42 @@ export async function confirmSubscriptionPayment(params: {
   const novaValidade = new Date(baseMs + pagamento.diasAcesso * 24 * 60 * 60 * 1000);
   pro.statusAssinatura = 'pro';
   pro.assinaturaValidaAte = novaValidade;
+
+  // Programa Indique e Ganhe: se foi indicada e ainda não gerou bônus, premia quem indicou automaticamente
+  let shouldRewardReferrer = false;
+  if (pro.indicadoPor && !pro.indicacaoRecompensada) {
+    pro.indicacaoRecompensada = true;
+    shouldRewardReferrer = true;
+  }
   await pro.save();
+
+  if (shouldRewardReferrer && pro.indicadoPor) {
+    const sysCfg = await getSystemConfig();
+    if (sysCfg.indicacaoAtiva && sysCfg.diasBonusIndicacao > 0) {
+      const madrinha = await ProfissionalModel.findById(pro.indicadoPor);
+      if (madrinha) {
+        const baseMadrinha =
+          madrinha.assinaturaValidaAte && madrinha.assinaturaValidaAte.getTime() > agora
+            ? madrinha.assinaturaValidaAte.getTime()
+            : madrinha.trialTerminaEm && madrinha.trialTerminaEm.getTime() > agora
+              ? madrinha.trialTerminaEm.getTime()
+              : agora;
+        madrinha.statusAssinatura = 'pro';
+        madrinha.assinaturaValidaAte = new Date(
+          baseMadrinha + sysCfg.diasBonusIndicacao * 24 * 60 * 60 * 1000
+        );
+        madrinha.totalIndicacoesConvertidas = (madrinha.totalIndicacoesConvertidas || 0) + 1;
+        await madrinha.save();
+
+        await sendPushToPro(madrinha._id, {
+          title: `🎁 Você ganhou +${sysCfg.diasBonusIndicacao} dias grátis!`,
+          body: `${pro.nomeFantasia} assinou pelo seu convite e sua assinatura foi estendida automaticamente.`,
+          url: '/painel',
+          tag: `ref-bonus-${pro._id}`
+        });
+      }
+    }
+  }
 
   await sendPushToPro(pro._id, {
     title: 'Assinatura Dondocca ativada!',

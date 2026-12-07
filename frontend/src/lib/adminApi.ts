@@ -40,8 +40,37 @@ export interface AdminProItem {
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
   seloVerificado: boolean;
   onboardingConcluido: boolean;
+  trialTerminaEm?: string;
+  assinaturaValidaAte?: string;
+  whatsappConexao?: { status?: string; numeroConectado?: string };
+  totalIndicacoesConvertidas?: number;
   totalAgendamentos: number;
   createdAt: string;
+}
+
+export interface AdminSystemConfig {
+  precoAssinaturaCentavos: number;
+  diasTrial: number;
+  indicacaoAtiva: boolean;
+  diasBonusIndicacao: number;
+  suporteWhatsapp: string;
+  avisoGlobalAtivo: boolean;
+  avisoGlobalTexto: string;
+}
+
+export interface AdminPagamentoItem {
+  orderNsu: string;
+  valorCentavos: number;
+  diasAcesso: number;
+  status: 'pendente' | 'pago' | 'expirado';
+  captureMethod?: string;
+  pagoEm?: string;
+  createdAt: string;
+  profissional: {
+    nomeFantasia: string;
+    whatsapp: string;
+    slug: string;
+  } | null;
 }
 
 export interface AdminClientAccount {
@@ -64,11 +93,33 @@ export interface AdminOverviewResponse {
       suspenso: number;
     };
     mrrEstimado: number;
+    receitaMesConfirmada: number;
+    receitaTotalConfirmada: number;
+    taxaConversaoPct: number;
     trialSemAtivacao: number;
+    prosComZapConectado: number;
     totalContasCliente: number;
     totalFichasClientes: number;
     totalAgendamentos: number;
   };
+  saude: {
+    whatsappWorkerOnline: boolean;
+    whatsappWorkerUrl: string;
+    whatsappProvider: string;
+    pushConfigured: boolean;
+    infinitePayConfigured: boolean;
+    msgsEnviadas24h: number;
+    msgsFalhas24h: number;
+  };
+  vencendoEm3Dias: Array<{
+    _id: string;
+    nomeFantasia: string;
+    whatsapp: string;
+    tipo: 'trial' | 'pro';
+    venceEm: string;
+  }>;
+  systemConfig: AdminSystemConfig;
+  pagamentos: AdminPagamentoItem[];
   profissionais: AdminProItem[];
   contasCliente: AdminClientAccount[];
 }
@@ -128,5 +179,50 @@ export async function resetAdminClientPin(id: string, novoPin: string): Promise<
   await adminRequest(`/admin/clientes/${encodeURIComponent(id)}/reset-pin`, {
     method: 'POST',
     body: JSON.stringify({ novoPin })
+  });
+}
+
+
+export async function grantAdminProBonusDays(
+  id: string,
+  dias = 30
+): Promise<{ ok: boolean; assinaturaValidaAte: string }> {
+  return adminRequest(`/admin/profissionais/${encodeURIComponent(id)}/bonus-dias`, {
+    method: 'POST',
+    body: JSON.stringify({ dias })
+  });
+}
+
+export async function deleteAdminProAccount(id: string): Promise<{ ok: boolean; message: string }> {
+  return adminRequest(`/admin/profissionais/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+}
+
+export async function revalidateAdminPayment(
+  orderNsu: string
+): Promise<{ confirmed: boolean; alreadyPaid?: boolean }> {
+  return adminRequest(`/admin/pagamentos/${encodeURIComponent(orderNsu)}/revalidar`, {
+    method: 'POST'
+  });
+}
+
+export async function updateAdminSystemConfig(
+  payload: AdminSystemConfig
+): Promise<{ systemConfig: AdminSystemConfig }> {
+  return adminRequest('/admin/config', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function sendAdminBroadcastPush(payload: {
+  title: string;
+  body: string;
+  url?: string;
+}): Promise<{ ok: boolean; sentTo: number }> {
+  return adminRequest('/admin/broadcast-push', {
+    method: 'POST',
+    body: JSON.stringify(payload)
   });
 }

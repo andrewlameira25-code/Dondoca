@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { env } from '../config/env';
 import { ContaClienteModel } from '../models/ContaCliente';
 import { getDefaultHorarios, ProfissionalModel } from '../models/Profissional';
+import { getSystemConfig } from '../models/SystemConfig';
 import { requestOtpReset, verifyAndConsumeOtp } from '../services/otp.service';
 import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
@@ -67,7 +68,8 @@ const registerSchema = z.object({
   categoria: categoriaEnum.optional().default('manicure'),
   whatsapp: z.string().trim().min(10, 'Informe um WhatsApp válido com DDD'),
   senha: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres').max(72),
-  bairro: z.string().trim().min(2, 'Informe o seu bairro').max(80)
+  bairro: z.string().trim().min(2, 'Informe o seu bairro').max(80),
+  ref: z.string().trim().max(60).optional()
 });
 
 const loginSchema = z.object({
@@ -126,9 +128,26 @@ authRouter.post('/register', async (req, res, next) => {
       return;
     }
 
-    const slug = await generateUniqueSlug(parsed.data.nomeFantasia);
-    const senhaHash = await bcrypt.hash(parsed.data.senha, 10);
-    const trialTerminaEm = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const [slug, senhaHash, sysCfg] = await Promise.all([
+      generateUniqueSlug(parsed.data.nomeFantasia),
+      bcrypt.hash(parsed.data.senha, 10),
+      getSystemConfig()
+    ]);
+
+    let indicadoPorId: typeof ProfissionalModel.prototype._id | undefined;
+    if (parsed.data.ref) {
+      const refSlug = slugify(parsed.data.ref);
+      const referrer = await ProfissionalModel.findOne({
+        $or: [{ slug: refSlug }, { slugsAnteriores: refSlug }]
+      })
+        .select('_id whatsapp')
+        .lean();
+      if (referrer && referrer.whatsapp !== whatsapp) {
+        indicadoPorId = referrer._id;
+      }
+    }
+
+    const trialTerminaEm = new Date(Date.now() + sysCfg.diasTrial * 24 * 60 * 60 * 1000);
 
     const profissional = await ProfissionalModel.create({
       nome: parsed.data.nome,
@@ -141,6 +160,7 @@ authRouter.post('/register', async (req, res, next) => {
       horariosFuncionamento: getDefaultHorarios(),
       statusAssinatura: 'trial',
       trialTerminaEm,
+      ...(indicadoPorId ? { indicadoPor: indicadoPorId, indicacaoRecompensada: false } : {}),
       onboardingConcluido: false
     });
 

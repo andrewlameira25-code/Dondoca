@@ -7,9 +7,17 @@ import { z } from 'zod';
 import { env } from '../config/env';
 import { requireAdminAuth } from '../middlewares/auth';
 import { AgendamentoModel } from '../models/Agendamento';
+import { AssinaturaPagamentoModel } from '../models/AssinaturaPagamento';
+import { AvaliacaoModel } from '../models/Avaliacao';
+import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
+import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
+import { PushSubscriptionModel } from '../models/PushSubscription';
+import { getSystemConfig, SystemConfigModel } from '../models/SystemConfig';
+import { confirmSubscriptionPayment, isInfinitePayConfigured } from '../services/infinitepay.service';
+import { isPushConfigured, sendPushToPro } from '../services/push.service';
 
 export const adminRouter = Router();
 
@@ -56,38 +64,118 @@ adminRouter.post('/login', adminLoginLimiter, (req, res) => {
 
 adminRouter.use(requireAdminAuth);
 
+async function checkWhatsappWorkerHealth(): Promise<{ online: boolean; url: string }> {
+  const baseUrl = env.EVOLUTION_API_URL.trim().replace(/\/+$/, '');
+  if (!baseUrl) return { online: false, url: '' };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(`${baseUrl}/health`, {
+      method: 'GET',
+      headers: { 'ngrok-skip-browser-warning': '1' },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    return { online: res.ok, url: baseUrl };
+  } catch {
+    return { online: false, url: baseUrl };
+  }
+}
+
 adminRouter.get('/overview', async (_req, res, next) => {
   try {
-    const [pros, contasCliente, totalFichasClientes, totalAgendamentos, contagemPorPro] =
-      await Promise.all([
-        ProfissionalModel.find()
-          .select(
-            'nome nomeFantasia categoria slug whatsapp bairro statusAssinatura seloVerificado onboardingConcluido trialTerminaEm createdAt'
-          )
-          .sort({ createdAt: -1 })
-          .lean(),
-        ContaClienteModel.find()
-          .select('nome whatsapp tentativasFalhas bloqueadoAte createdAt')
-          .sort({ createdAt: -1 })
-          .lean(),
-        ClienteModel.countDocuments(),
-        AgendamentoModel.countDocuments(),
-        AgendamentoModel.aggregate<{ _id: string; total: number }>([
-          { $match: { status: { $ne: 'cancelado' } } },
-          { $group: { _id: { $toString: '$profissionalId' }, total: { $sum: 1 } } }
-        ])
-      ]);
+    const now = new Date();
+    const inicioMes = new Date(now.getFullYear(), now.getMonth(), 1);
+    const last24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const inThreeDays = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+    const [
+      pros,
+      contasCliente,
+      totalFichasClientes,
+      totalAgendamentos,
+      contagemPorPro,
+      pagamentosRaw,
+      msgsEnviadas24h,
+      msgsFalhas24h,
+      systemConfig,
+      workerHealth
+    ] = await Promise.all([
+      ProfissionalModel.find()
+        .select(
+          'nome nomeFantasia categoria slug whatsapp bairro statusAssinatura seloVerificado onboardingConcluido trialTerminaEm assinaturaValidaAte whatsappConexao totalIndicacoesConvertidas indicadoPor createdAt'
+        )
+        .sort({ createdAt: -1 })
+        .lean(),
+      ContaClienteModel.find()
+        .select('nome whatsapp tentativasFalhas bloqueadoAte createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      ClienteModel.countDocuments(),
+      AgendamentoModel.countDocuments(),
+      AgendamentoModel.aggregate<{ _id: string; total: number }>([
+        { $match: { status: { $ne: 'cancelado' } } },
+        { $group: { _id: { $toString: '$profissionalId' }, total: { $sum: 1 } } }
+      ]),
+      AssinaturaPagamentoModel.find()
+        .populate('profissionalId', 'nomeFantasia whatsapp slug')
+        .sort({ createdAt: -1 })
+        .limit(40)
+        .lean(),
+      MensagemLogModel.countDocuments({ status: 'enviado', createdAt: { $gte: last24h } }),
+      MensagemLogModel.countDocuments({ status: 'falhou', createdAt: { $gte: last24h } }),
+      getSystemConfig(),
+      checkWhatsappWorkerHealth()
+    ]);
 
     const agendamentosMap = new Map(contagemPorPro.map((row) => [row._id, row.total]));
 
     const porPlano = { trial: 0, free: 0, pro: 0, pro_plus: 0, suspenso: 0 };
     let trialSemAtivacao = 0;
+    let prosComZapConectado = 0;
+
+    const vencendoEm3Dias: Array<{
+      _id: string;
+      nomeFantasia: string;
+      whatsapp: string;
+      tipo: 'trial' | 'pro';
+      venceEm: Date;
+    }> = [];
 
     const profissionais = pros.map((p) => {
       const status = p.statusAssinatura as keyof typeof porPlano;
       if (porPlano[status] !== undefined) porPlano[status] += 1;
       const totalAg = agendamentosMap.get(String(p._id)) ?? 0;
       if (p.statusAssinatura === 'trial' && totalAg === 0) trialSemAtivacao += 1;
+      if (p.whatsappConexao?.status === 'conectado') prosComZapConectado += 1;
+
+      if (
+        p.statusAssinatura === 'pro' &&
+        p.assinaturaValidaAte &&
+        p.assinaturaValidaAte > now &&
+        p.assinaturaValidaAte <= inThreeDays
+      ) {
+        vencendoEm3Dias.push({
+          _id: String(p._id),
+          nomeFantasia: p.nomeFantasia,
+          whatsapp: p.whatsapp,
+          tipo: 'pro',
+          venceEm: p.assinaturaValidaAte
+        });
+      } else if (
+        p.statusAssinatura === 'trial' &&
+        p.trialTerminaEm &&
+        p.trialTerminaEm > now &&
+        p.trialTerminaEm <= inThreeDays
+      ) {
+        vencendoEm3Dias.push({
+          _id: String(p._id),
+          nomeFantasia: p.nomeFantasia,
+          whatsapp: p.whatsapp,
+          tipo: 'trial',
+          venceEm: p.trialTerminaEm
+        });
+      }
 
       return {
         ...p,
@@ -95,18 +183,72 @@ adminRouter.get('/overview', async (_req, res, next) => {
       };
     });
 
-    const mrrEstimado = Number((porPlano.pro * 10 + porPlano.pro_plus * 19.9).toFixed(2));
+    const precoReais = systemConfig.precoAssinaturaCentavos / 100;
+    const mrrEstimado = Number((porPlano.pro * precoReais + porPlano.pro_plus * 19.9).toFixed(2));
+
+    let receitaMesConfirmada = 0;
+    let receitaTotalConfirmada = 0;
+    const pagamentos = pagamentosRaw.map((pg) => {
+      if (pg.status === 'pago') {
+        const val = pg.valorCentavos / 100;
+        receitaTotalConfirmada += val;
+        if (pg.pagoEm && new Date(pg.pagoEm) >= inicioMes) {
+          receitaMesConfirmada += val;
+        }
+      }
+      const proInfo = pg.profissionalId as unknown as {
+        _id?: string;
+        nomeFantasia?: string;
+        whatsapp?: string;
+        slug?: string;
+      } | null;
+      return {
+        orderNsu: pg.orderNsu,
+        valorCentavos: pg.valorCentavos,
+        diasAcesso: pg.diasAcesso,
+        status: pg.status,
+        captureMethod: pg.captureMethod,
+        pagoEm: pg.pagoEm,
+        createdAt: pg.createdAt,
+        profissional: proInfo
+          ? {
+              nomeFantasia: proInfo.nomeFantasia || 'Removida',
+              whatsapp: proInfo.whatsapp || '',
+              slug: proInfo.slug || ''
+            }
+          : null
+      };
+    });
+
+    const taxaConversaoPct =
+      pros.length > 0 ? Math.round(((porPlano.pro + porPlano.pro_plus) / pros.length) * 100) : 0;
 
     res.json({
       kpis: {
         totalProfissionais: pros.length,
         porPlano,
         mrrEstimado,
+        receitaMesConfirmada: Number(receitaMesConfirmada.toFixed(2)),
+        receitaTotalConfirmada: Number(receitaTotalConfirmada.toFixed(2)),
+        taxaConversaoPct,
         trialSemAtivacao,
+        prosComZapConectado,
         totalContasCliente: contasCliente.length,
         totalFichasClientes,
         totalAgendamentos
       },
+      saude: {
+        whatsappWorkerOnline: workerHealth.online,
+        whatsappWorkerUrl: workerHealth.url,
+        whatsappProvider: env.WHATSAPP_PROVIDER,
+        pushConfigured: isPushConfigured(),
+        infinitePayConfigured: isInfinitePayConfigured(),
+        msgsEnviadas24h,
+        msgsFalhas24h
+      },
+      vencendoEm3Dias,
+      systemConfig,
+      pagamentos,
       profissionais,
       contasCliente
     });
@@ -223,6 +365,141 @@ adminRouter.post('/clientes/:id/reset-pin', async (req, res, next) => {
     }
 
     res.json({ ok: true, cliente: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// +30 dias de bônus/cortesia em 1 clique
+adminRouter.post('/profissionais/:id/bonus-dias', async (req, res, next) => {
+  try {
+    const dias = Math.min(365, Math.max(1, Number(req.body?.dias) || 30));
+    const pro = await ProfissionalModel.findById(req.params.id);
+    if (!pro) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Empreendedora não encontrada.' });
+      return;
+    }
+
+    const agora = Date.now();
+    const baseMs =
+      pro.assinaturaValidaAte && pro.assinaturaValidaAte.getTime() > agora
+        ? pro.assinaturaValidaAte.getTime()
+        : agora;
+
+    pro.statusAssinatura = 'pro';
+    pro.assinaturaValidaAte = new Date(baseMs + dias * 24 * 60 * 60 * 1000);
+    await pro.save();
+
+    await sendPushToPro(pro._id, {
+      title: `🎁 Você ganhou +${dias} dias de Dondocca Pro!`,
+      body: 'Seu acesso Pro foi estendido pela equipe Dondocca. Bom trabalho!',
+      url: '/painel'
+    });
+
+    res.json({ ok: true, assinaturaValidaAte: pro.assinaturaValidaAte });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Excluir conta de teste e dados vinculados
+adminRouter.delete('/profissionais/:id', async (req, res, next) => {
+  try {
+    const pro = await ProfissionalModel.findById(req.params.id).select('_id nomeFantasia');
+    if (!pro) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Empreendedora não encontrada.' });
+      return;
+    }
+
+    await Promise.all([
+      AgendamentoModel.deleteMany({ profissionalId: pro._id }),
+      ClienteModel.deleteMany({ profissionalId: pro._id }),
+      BloqueioAgendaModel.deleteMany({ profissionalId: pro._id }),
+      AvaliacaoModel.deleteMany({ profissionalId: pro._id }),
+      PushSubscriptionModel.deleteMany({ profissionalId: pro._id }),
+      ProfissionalModel.deleteOne({ _id: pro._id })
+    ]);
+
+    res.json({ ok: true, message: `Conta "${pro.nomeFantasia}" removida com sucesso.` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Revalidar pagamento pendente na InfinitePay (/payment_check)
+adminRouter.post('/pagamentos/:orderNsu/revalidar', async (req, res, next) => {
+  try {
+    const result = await confirmSubscriptionPayment({ orderNsu: req.params.orderNsu });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Configurações Globais sem mexer no código
+const systemConfigSchema = z.object({
+  precoAssinaturaCentavos: z.coerce.number().int().min(100).max(500000),
+  diasTrial: z.coerce.number().int().min(1).max(90),
+  indicacaoAtiva: z.boolean(),
+  diasBonusIndicacao: z.coerce.number().int().min(1).max(180),
+  suporteWhatsapp: z.string().trim().min(10).max(20),
+  avisoGlobalAtivo: z.boolean(),
+  avisoGlobalTexto: z.string().trim().max(260).optional().default('')
+});
+
+adminRouter.put('/config', async (req, res, next) => {
+  try {
+    const parsed = systemConfigSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        message: 'Verifique os valores das configurações globais.'
+      });
+      return;
+    }
+
+    const updated = await SystemConfigModel.findOneAndUpdate(
+      { chave: 'global' },
+      { $set: { chave: 'global', ...parsed.data } },
+      { upsert: true, new: true }
+    ).lean();
+
+    res.json({ systemConfig: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Enviar Push em massa para todas as empreendedoras ativas
+adminRouter.post('/broadcast-push', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      title: z.string().trim().min(3).max(80),
+      body: z.string().trim().min(5).max(200),
+      url: z.string().trim().max(120).optional().default('/painel')
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Preencha título e mensagem do comunicado.' });
+      return;
+    }
+
+    const pros = await ProfissionalModel.find({ statusAssinatura: { $ne: 'suspenso' } })
+      .select('_id')
+      .lean();
+
+    await Promise.all(
+      pros.map((p) =>
+        sendPushToPro(p._id, {
+          title: parsed.data.title,
+          body: parsed.data.body,
+          url: parsed.data.url || '/painel',
+          tag: `admin-broadcast-${Date.now()}`
+        })
+      )
+    );
+
+    res.json({ ok: true, sentTo: pros.length });
   } catch (err) {
     next(err);
   }

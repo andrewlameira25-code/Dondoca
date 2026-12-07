@@ -78,6 +78,7 @@ export async function registerPro(payload: {
   whatsapp: string;
   senha: string;
   bairro: string;
+  ref?: string;
 }): Promise<{ token: string; profissional: Profissional }> {
   return request('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
 }
@@ -148,16 +149,24 @@ export interface BookingSummary {
 export async function fetchAvailableSlots(
   slug: string,
   data: string,
-  servicoId: string
+  servicoIdOrIds: string | string[]
 ): Promise<{ slots: AvailableSlot[]; pausadaAte?: string }> {
-  const qs = new URLSearchParams({ data, servicoId }).toString();
-  return request(`/public/m/${encodeURIComponent(slug)}/slots?${qs}`, { method: 'GET' });
+  const qsParams = new URLSearchParams({ data });
+  if (Array.isArray(servicoIdOrIds)) {
+    qsParams.set('servicoIds', servicoIdOrIds.join(','));
+  } else {
+    qsParams.set('servicoId', servicoIdOrIds);
+  }
+  return request(`/public/m/${encodeURIComponent(slug)}/slots?${qsParams.toString()}`, {
+    method: 'GET'
+  });
 }
 
 export async function createPublicBooking(
   slug: string,
   payload: {
-    servicoId: string;
+    servicoId?: string;
+    servicoIds?: string[];
     data: string;
     hora: string;
     nome: string;
@@ -515,4 +524,31 @@ export async function identifyAccountByWhatsapp(
     method: 'POST',
     body: JSON.stringify({ whatsapp })
   });
+}
+
+
+export interface ProReviewItem {
+  _id: string;
+  clienteNome: string;
+  servicoNome: string;
+  nota: number;
+  comentario?: string;
+  createdAt: string;
+}
+
+export async function fetchProReviews(): Promise<{ avaliacoes: ProReviewItem[] }> {
+  return request('/pro/avaliacoes', { method: 'GET' }, true);
+}
+
+export interface ProSystemMeta {
+  avisoGlobalAtivo: boolean;
+  avisoGlobalTexto: string;
+  indicacaoAtiva: boolean;
+  diasBonusIndicacao: number;
+  suporteWhatsapp: string;
+  totalIndicacoesConvertidas: number;
+}
+
+export async function fetchProSystemMeta(): Promise<ProSystemMeta> {
+  return request('/pro/sistema/meta', { method: 'GET' }, true);
 }

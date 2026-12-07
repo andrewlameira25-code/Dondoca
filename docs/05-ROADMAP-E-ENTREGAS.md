@@ -85,3 +85,8 @@
 - [x] **Instalação PWA automatizada + Push de convite:** ícones PNG oficiais (`192x192` e `512x512`), `PwaInstallBanner` com captura de `beforeinstallprompt` em 1 toque (Android) + guia iOS Safari em `/painel`, `/cliente` e `/agendamento/:token`, e Push automático na 1ª inscrição de aparelho novo convidando a instalar o App.
 - [x] **7 Notificações Push de Alto Impacto:** Resumo Matinal (`07:30`), Próxima Cliente 15m, Último Chamado 30m antes de expirar, Resgate Automático de Cliente Sumida (25–45 dias), Fechamento do Caixa (`20:00`), Nova Avaliação Recebida e Vaga Relâmpago em cancelamento no mesmo dia.
 - [x] **Login Unificado Inteligente (`/entrar`):** reconhece automaticamente pelo WhatsApp (`POST /api/auth/identify`) se o acesso é de Empreendedora (senha → `/painel`), Cliente (PIN de 4 números → `/cliente`) ou ambos (abre modal perguntando qual painel acessar).
+- [x] **Bloco 1 + Bloco 2 Concluídos (Combos, Indique e Ganhe, Card 5★ Status e Super Admin Sem Código):**
+  - Agendamento com **Múltiplos Serviços (Combo/Carrinho)** somando duração, preço e Sinal Pix automaticamente.
+  - Programa **Indique e Ganhe (`/cadastro?ref=slug`)** gravando `indicadoPor` permanentemente no MongoDB e creditando bônus de dias automaticamente após a 1ª assinatura paga na InfinitePay (mesmo após os 14 dias de trial).
+  - **Card Pronto de Avaliação 5★ para Status/Stories** (Canvas 1080×1920) no `/painel`.
+  - **Super Painel `/admin` (5 abas sem mexer no código):** Dashboard Executivo + Saúde ao vivo (Worker/VAPID/InfinitePay), gestão de Empreendedoras (+30d cortesia, excluir conta de teste), Extrato InfinitePay com revalidação, Configurações Globais (`SystemConfig`: preço, dias trial, bônus indicação, suporte, aviso global broadcast) e Push em massa.

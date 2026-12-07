@@ -22,3 +22,11 @@
    - **Resetar senha** (`POST /api/admin/profissionais/:id/reset-senha`) + botão direto para enviar a nova senha no WhatsApp
 3. **Suporte a Clientes (`/cliente`):**
    - **Resetar PIN de 4 dígitos + Desbloquear conta** (`POST /api/admin/clientes/:id/reset-pin`) + botão direto para enviar o novo PIN no WhatsApp da cliente
+
+
+## Evolução — Super Painel `/admin` (5 Abas Sem Código)
+1. **Visão Geral & Saúde:** Receita confirmada no mês/total, MRR estimado, conversão Trial→Pro, alertas de vencimento em 3 dias e monitor ao vivo do WhatsApp Worker (`ONLINE/OFFLINE`), VAPID, InfinitePay e disparos nas últimas 24h.
+2. **Empreendedoras:** busca, troca de plano, selo verificado, status do Zap, contador de indicações, botão `+30d` cortesia, reset de senha e exclusão de conta de teste.
+3. **Financeiro InfinitePay:** extrato de pedidos e botão `Revalidar` (`/payment_check`).
+4. **Configurações Globais (`PUT /api/admin/config`):** preço da assinatura, dias de trial, Indique e Ganhe (liga/desliga + dias bônus), WhatsApp do Suporte, Aviso Global no painel e **Push Broadcast em Massa** (`POST /api/admin/broadcast-push`).
+5. **Clientes:** busca e reset de PIN.

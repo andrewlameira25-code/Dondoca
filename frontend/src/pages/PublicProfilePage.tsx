@@ -114,9 +114,11 @@ export function PublicProfilePage() {
   const [copiedShare, setCopiedShare] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<PortfolioItem | null>(null);
 
-  // Modal de agendamento
+  // Modal de agendamento (suporta 1 serviço ou Combo com múltiplos serviços)
   const days = useMemo(() => getNextDays(14), []);
+  const [comboServices, setComboServices] = useState<Servico[]>([]);
   const [selectedService, setSelectedService] = useState<Servico | null>(null);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(days[0].ymd);
   const [slots, setSlots] = useState<AvailableSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -160,20 +162,20 @@ export function PublicProfilePage() {
   }, [slug, navigate]);
 
   useEffect(() => {
-    if (!profile || !selectedService?._id || !selectedDate) return;
+    if (!profile || selectedServiceIds.length === 0 || !selectedDate) return;
 
     setLoadingSlots(true);
     setSelectedHora('');
     setBookingError('');
 
-    fetchAvailableSlots(profile.slug, selectedDate, selectedService._id)
+    fetchAvailableSlots(profile.slug, selectedDate, selectedServiceIds)
       .then(({ slots: available }) => setSlots(available))
       .catch((err) => {
         setSlots([]);
         setBookingError(err instanceof ApiError ? err.message : 'Erro ao buscar horários.');
       })
       .finally(() => setLoadingSlots(false));
-  }, [profile, selectedService, selectedDate]);
+  }, [profile, selectedServiceIds, selectedDate]);
 
   async function handleSharePage() {
     if (!profile) return;
@@ -221,7 +223,7 @@ export function PublicProfilePage() {
         .filter((item) => item.resposta.length > 0);
 
       const res = await createPublicBooking(profile.slug, {
-        servicoId: selectedService._id,
+        servicoIds: selectedServiceIds,
         data: selectedDate,
         hora: selectedHora,
         nome,
@@ -246,7 +248,7 @@ export function PublicProfilePage() {
       if (err instanceof ApiError) {
         setBookingError(err.message);
         if (err.status === 409) {
-          fetchAvailableSlots(profile.slug, selectedDate, selectedService._id)
+          fetchAvailableSlots(profile.slug, selectedDate, selectedServiceIds)
             .then(({ slots: available }) => {
               setSlots(available);
               setSelectedHora('');
@@ -337,7 +339,7 @@ export function PublicProfilePage() {
           <div className="flex items-center justify-between">
             <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Serviços</h2>
             <span className="text-[11px] font-medium text-[#635652]">
-              Escolha para ver horários livres
+              Escolha 1 ou monte um combo
             </span>
           </div>
 
@@ -345,36 +347,81 @@ export function PublicProfilePage() {
             <p className="text-xs text-[#635652]">Nenhum serviço cadastrado ainda.</p>
           ) : (
             <div className="space-y-2.5">
-              {profile.servicos.map((servico, idx) => (
-                <div
-                  key={servico._id || idx}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 transition hover:border-[#C98A5B]"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-[#1F1918]">{servico.nome}</p>
-                    <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#635652]">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      {formatDuration(servico.duracaoMin)} •{' '}
-                      <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
-                    </p>
-                    {servico.sinalPixValor && servico.sinalPixValor > 0 && profile.temChavePix && (
-                      <p className="mt-1 inline-block rounded-full bg-[#EBF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#177245]">
-                        Sinal Pix: {formatCurrency(servico.sinalPixValor)}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedService(servico);
-                      setBookingError('');
-                    }}
-                    className={`shrink-0 rounded-md px-4 py-2 text-xs font-semibold shadow-sm transition ${tema.button}`}
+              {profile.servicos.map((servico, idx) => {
+                const inCombo = Boolean(
+                  servico._id && comboServices.some((c) => c._id === servico._id)
+                );
+                return (
+                  <div
+                    key={servico._id || idx}
+                    className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                      inCombo
+                        ? 'border-[#B81D4E] bg-[#FFF7F9]'
+                        : 'border-[#EAE2DA] bg-[#FAF7F4] hover:border-[#C98A5B]'
+                    }`}
                   >
-                    {cfg.textoBotaoAgendar || 'Agendar'}
-                  </button>
-                </div>
-              ))}
+                    <div>
+                      <p className="text-sm font-bold text-[#1F1918]">{servico.nome}</p>
+                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#635652]">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        {formatDuration(servico.duracaoMin)} •{' '}
+                        <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
+                      </p>
+                      {servico.sinalPixValor && servico.sinalPixValor > 0 && profile.temChavePix && (
+                        <p className="mt-1 inline-block rounded-full bg-[#EBF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#177245]">
+                          Sinal Pix: {formatCurrency(servico.sinalPixValor)}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!servico._id) return;
+                          const list = inCombo ? comboServices : [servico];
+                          const combined: Servico = {
+                            _id: list.map((s) => s._id).join(','),
+                            nome: list.map((s) => s.nome).join(' + '),
+                            duracaoMin: Math.min(
+                              480,
+                              list.reduce((acc, s) => acc + s.duracaoMin, 0)
+                            ),
+                            preco: list.reduce((acc, s) => acc + s.preco, 0),
+                            sinalPixValor: list.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0),
+                            ativo: true,
+                            ordem: 0
+                          };
+                          setSelectedServiceIds(list.map((s) => String(s._id)));
+                          setSelectedService(combined);
+                          setBookingError('');
+                        }}
+                        className={`rounded-md px-3.5 py-2 text-xs font-semibold shadow-sm transition ${tema.button}`}
+                      >
+                        {cfg.textoBotaoAgendar || 'Agendar'}
+                      </button>
+                      {profile.servicos.length > 1 && servico._id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setComboServices((prev) =>
+                              inCombo
+                                ? prev.filter((c) => c._id !== servico._id)
+                                : prev.length < 6
+                                  ? [...prev, servico]
+                                  : prev
+                            );
+                          }}
+                          className={`text-[11px] font-semibold ${
+                            inCombo ? 'text-[#B81D4E]' : 'text-[#635652] hover:text-[#1F1918]'
+                          }`}
+                        >
+                          {inCombo ? '✓ No combo (remover)' : '+ Somar ao combo'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
@@ -701,6 +748,53 @@ export function PublicProfilePage() {
           </p>
         </footer>
       </div>
+
+      {/* Barra flutuante do Combo (quando cliente selecionou 1+ serviços) */}
+      {comboServices.length > 0 && !selectedService && (
+        <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-2xl border border-[#B81D4E]/30 bg-[#1F1918] p-3.5 text-white shadow-2xl">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-[#F9A8C3]">
+                Combo ({comboServices.length}{' '}
+                {comboServices.length === 1 ? 'serviço' : 'serviços'}) •{' '}
+                {formatDuration(
+                  Math.min(
+                    480,
+                    comboServices.reduce((acc, s) => acc + s.duracaoMin, 0)
+                  )
+                )}
+              </p>
+              <p className="truncate text-sm font-bold">
+                {formatCurrency(comboServices.reduce((acc, s) => acc + s.preco, 0))} —{' '}
+                {comboServices.map((s) => s.nome).join(' + ')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const combined: Servico = {
+                  _id: comboServices.map((s) => s._id).join(','),
+                  nome: comboServices.map((s) => s.nome).join(' + '),
+                  duracaoMin: Math.min(
+                    480,
+                    comboServices.reduce((acc, s) => acc + s.duracaoMin, 0)
+                  ),
+                  preco: comboServices.reduce((acc, s) => acc + s.preco, 0),
+                  sinalPixValor: comboServices.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0),
+                  ativo: true,
+                  ordem: 0
+                };
+                setSelectedServiceIds(comboServices.map((s) => String(s._id)));
+                setSelectedService(combined);
+                setBookingError('');
+              }}
+              className="shrink-0 rounded-xl bg-[#B81D4E] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#99173F]"
+            >
+              Escolher horário →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Lightbox do Portfólio */}
       {lightboxPhoto && (

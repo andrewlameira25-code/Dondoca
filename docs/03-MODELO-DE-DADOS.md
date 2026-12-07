@@ -144,3 +144,8 @@ Acesso opcional da cliente final à Área da Cliente (`/cliente`) com PIN numér
 - `reset_codigos`: `{ targetType: 'pro' | 'client', whatsapp, codigoHash (bcrypt), tentativas, expiresAt (TTL 10 min) }`
 - `avaliacoes`: `{ agendamentoId (único), profissionalId, clienteNome, servicoNome, nota (1–5), comentario }`
 - Campos adicionais: `profissionais.avisoRenovacaoEnviadoEm`, `agendamentos.avaliacaoSolicitadaEm`, `agendamentos.avaliacaoEnviada`.
+
+
+## 9. Coleção `system_config` (Super Admin Sem Código) e Indicação
+- `system_config` (documento singleton `chave: 'global'`): `{ precoAssinaturaCentavos, diasTrial, indicacaoAtiva, diasBonusIndicacao, suporteWhatsapp, avisoGlobalAtivo, avisoGlobalTexto }`
+- Campos em `profissionais`: `indicadoPor` (`ObjectId`, ref `Profissional`), `indicacaoRecompensada` (`boolean`), `totalIndicacoesConvertidas` (`number`).

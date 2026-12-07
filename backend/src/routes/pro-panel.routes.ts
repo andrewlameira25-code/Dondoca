@@ -5,9 +5,11 @@ import { env } from '../config/env';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import { AgendamentoModel } from '../models/Agendamento';
 import { AssinaturaPagamentoModel } from '../models/AssinaturaPagamento';
+import { AvaliacaoModel } from '../models/Avaliacao';
 import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ProfissionalModel } from '../models/Profissional';
+import { getSystemConfig } from '../models/SystemConfig';
 import {
   confirmSubscriptionPayment,
   createInfinitePaySubscriptionCheckout,
@@ -258,6 +260,40 @@ proPanelRouter.patch('/agendamentos/:id/status', async (req: AuthenticatedReques
   }
 });
 
+// 10. Avaliações recebidas (para gerar Card 5★ pro Status) + Meta do Sistema (Aviso Global & Indique e Ganhe)
+proPanelRouter.get('/avaliacoes', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const avaliacoes = await AvaliacaoModel.find({ profissionalId: req.tenantId })
+      .sort({ createdAt: -1 })
+      .limit(12)
+      .lean();
+    res.json({ avaliacoes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+proPanelRouter.get('/sistema/meta', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const [sysCfg, pro] = await Promise.all([
+      getSystemConfig(),
+      ProfissionalModel.findById(req.tenantId)
+        .select('totalIndicacoesConvertidas slug')
+        .lean()
+    ]);
+    res.json({
+      avisoGlobalAtivo: sysCfg.avisoGlobalAtivo,
+      avisoGlobalTexto: sysCfg.avisoGlobalTexto,
+      indicacaoAtiva: sysCfg.indicacaoAtiva,
+      diasBonusIndicacao: sysCfg.diasBonusIndicacao,
+      suporteWhatsapp: sysCfg.suporteWhatsapp,
+      totalIndicacoesConvertidas: pro?.totalIndicacoesConvertidas || 0
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // 2.1 Confirmar recebimento do Sinal Pix (RF46)
 proPanelRouter.patch('/agendamentos/:id/sinal', async (req: AuthenticatedRequest, res, next) => {
   try {
@@ -290,6 +326,40 @@ proPanelRouter.patch('/agendamentos/:id/sinal', async (req: AuthenticatedRequest
     }
 
     res.json({ agendamento });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 10. Avaliações recebidas (para gerar Card 5★ pro Status) + Meta do Sistema (Aviso Global & Indique e Ganhe)
+proPanelRouter.get('/avaliacoes', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const avaliacoes = await AvaliacaoModel.find({ profissionalId: req.tenantId })
+      .sort({ createdAt: -1 })
+      .limit(12)
+      .lean();
+    res.json({ avaliacoes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+proPanelRouter.get('/sistema/meta', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const [sysCfg, pro] = await Promise.all([
+      getSystemConfig(),
+      ProfissionalModel.findById(req.tenantId)
+        .select('totalIndicacoesConvertidas slug')
+        .lean()
+    ]);
+    res.json({
+      avisoGlobalAtivo: sysCfg.avisoGlobalAtivo,
+      avisoGlobalTexto: sysCfg.avisoGlobalTexto,
+      indicacaoAtiva: sysCfg.indicacaoAtiva,
+      diasBonusIndicacao: sysCfg.diasBonusIndicacao,
+      suporteWhatsapp: sysCfg.suporteWhatsapp,
+      totalIndicacoesConvertidas: pro?.totalIndicacoesConvertidas || 0
+    });
   } catch (err) {
     next(err);
   }
@@ -559,14 +629,15 @@ proPanelRouter.post('/push/subscribe', async (req: AuthenticatedRequest, res, ne
 // 7. Assinatura InfinitePay (Status, Checkout e Verificação server-to-server)
 proPanelRouter.get('/assinatura/status', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const [pro, pagamentos] = await Promise.all([
+    const [pro, pagamentos, sysCfg] = await Promise.all([
       ProfissionalModel.findById(req.tenantId)
-        .select('statusAssinatura trialTerminaEm assinaturaValidaAte')
+        .select('statusAssinatura trialTerminaEm assinaturaValidaAte totalIndicacoesConvertidas')
         .lean(),
       AssinaturaPagamentoModel.find({ profissionalId: req.tenantId })
         .sort({ createdAt: -1 })
         .limit(5)
-        .lean()
+        .lean(),
+      getSystemConfig()
     ]);
 
     if (!pro) {
@@ -576,10 +647,11 @@ proPanelRouter.get('/assinatura/status', async (req: AuthenticatedRequest, res, 
 
     res.json({
       infinitePayEnabled: isInfinitePayConfigured(),
-      precoCentavos: env.ASSINATURA_PRECO_CENTAVOS,
+      precoCentavos: sysCfg.precoAssinaturaCentavos,
       statusAssinatura: pro.statusAssinatura,
       trialTerminaEm: pro.trialTerminaEm,
       assinaturaValidaAte: pro.assinaturaValidaAte,
+      totalIndicacoesConvertidas: pro.totalIndicacoesConvertidas || 0,
       pagamentos: pagamentos.map((p) => ({
         orderNsu: p.orderNsu,
         valorCentavos: p.valorCentavos,
@@ -795,6 +867,40 @@ proPanelRouter.patch('/agendamentos/:id/reagendar', async (req: AuthenticatedReq
     }
 
     res.json({ agendamento });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 10. Avaliações recebidas (para gerar Card 5★ pro Status) + Meta do Sistema (Aviso Global & Indique e Ganhe)
+proPanelRouter.get('/avaliacoes', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const avaliacoes = await AvaliacaoModel.find({ profissionalId: req.tenantId })
+      .sort({ createdAt: -1 })
+      .limit(12)
+      .lean();
+    res.json({ avaliacoes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+proPanelRouter.get('/sistema/meta', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const [sysCfg, pro] = await Promise.all([
+      getSystemConfig(),
+      ProfissionalModel.findById(req.tenantId)
+        .select('totalIndicacoesConvertidas slug')
+        .lean()
+    ]);
+    res.json({
+      avisoGlobalAtivo: sysCfg.avisoGlobalAtivo,
+      avisoGlobalTexto: sysCfg.avisoGlobalTexto,
+      indicacaoAtiva: sysCfg.indicacaoAtiva,
+      diasBonusIndicacao: sysCfg.diasBonusIndicacao,
+      suporteWhatsapp: sysCfg.suporteWhatsapp,
+      totalIndicacoesConvertidas: pro?.totalIndicacoesConvertidas || 0
+    });
   } catch (err) {
     next(err);
   }

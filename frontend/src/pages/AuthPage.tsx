@@ -39,6 +39,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === 'register';
 
   const initialCat = (searchParams.get('categoria') as CategoriaProfissional) || 'manicure';
+  const refSlug = searchParams.get('ref')?.trim() || '';
 
   const [nome, setNome] = useState('');
   const [nomeFantasia, setNomeFantasia] = useState(() => searchParams.get('espaco') || '');
@@ -111,7 +112,15 @@ export function AuthPage({ mode }: AuthPageProps) {
 
     try {
       if (isRegister) {
-        const result = await registerPro({ nome, nomeFantasia, categoria, bairro, whatsapp, senha });
+        const result = await registerPro({
+          nome,
+          nomeFantasia,
+          categoria,
+          bairro,
+          whatsapp,
+          senha,
+          ...(refSlug ? { ref: refSlug } : {})
+        });
         setToken(result.token);
         navigate(result.profissional.onboardingConcluido ? '/painel' : '/onboarding');
       } else if (selectedRole === 'client') {
@@ -158,6 +167,12 @@ export function AuthPage({ mode }: AuthPageProps) {
               className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
             >
               {error}
+            </div>
+          )}
+
+          {isRegister && refSlug && (
+            <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] px-3 py-2 text-xs font-semibold text-[#177245]">
+              🎁 Convite especial ativo! Você começa com 14 dias grátis e ajuda quem te indicou.
             </div>
           )}
 

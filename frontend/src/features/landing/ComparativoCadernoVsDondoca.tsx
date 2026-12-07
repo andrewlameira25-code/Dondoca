@@ -8,10 +8,10 @@ const DORES_CADERNO = [
 ];
 
 const GANHOS_DONDOCA = [
-  'Você só manda seu link — a cliente vê os horários livres e marca sozinha.',
+  'Você só manda seu link — a cliente agenda ou reagenda em 1 clique sem te interromper.',
   'Trava anti-conflito + intervalo automático entre clientes e serviços de até 8h.',
-  'Seu WhatsApp + notificações no celular confirmam e lembram 2h antes.',
-  'Sinal via Pix direto sem taxas + prazo configurável de cancelamento.'
+  'Seu WhatsApp + notificações no celular confirmam, lembram 2h antes e pedem avaliação 1–5★.',
+  'QR Code Pix com valor preenchido direto na sua conta + relatório Hoje, 7 dias e Mês.'
 ];
 
 export function ComparativoCadernoVsDondoca() {

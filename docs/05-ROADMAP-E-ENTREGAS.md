@@ -81,3 +81,4 @@
   7. Avaliação pós-atendimento (1 a 5 estrelas) solicitada 2h após conclusão + prova social real em `/m/:slug`.
   8. Relatório financeiro **Hoje | 7 dias | Mês** com ticket médio e serviço campeão no Painel.
   9. Reagendamento em 1 clique tanto pela cliente (`/agendamento/:token`) quanto pela profissional (`/painel`).
+- [x] **Página de Vendas Raiz (`/`) atualizada pós-pacote Beta** destacando PWA instalável, QR Code Pix EMV com valor automático, Avaliações 1–5★, Relatório Hoje/7d/Mês, Reagendamento 1 clique, Tour Guiado, Reset 2FA no WhatsApp e assinatura R$ 10/mês (Pix ou Cartão).

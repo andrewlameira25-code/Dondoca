@@ -18,7 +18,13 @@ const PERGUNTAS = [
     id: 'sinal-pix',
     pergunta: 'O dinheiro do Sinal via Pix cai direto na minha conta?',
     resposta:
-      'Sim, 100% direto na sua chave Pix, sem intermediários e sem taxas. A cliente copia sua chave no agendamento, envia o comprovante no seu WhatsApp e você aprova o sinal em 1 clique no painel.'
+      'Sim, 100% direto na sua chave Pix, sem intermediários e sem taxas. O Dondocca ainda gera automaticamente um QR Code e Pix Copia e Cola (padrão Banco Central) já com o valor do sinal preenchido para a cliente não errar.'
+  },
+  {
+    id: 'instalar-pwa-reset',
+    pergunta: 'Posso instalar no celular como app? E se alguém esquecer a senha ou PIN?',
+    resposta:
+      'Sim! O Dondocca é instalável na Tela de Início do Android e do iPhone (PWA) sem ocupar espaço. E se você ou sua cliente esquecerem a senha/PIN, dá para redefinir em 2 etapas com código de 6 dígitos enviado direto no WhatsApp.'
   },
   {
     id: 'cartao-no-teste',

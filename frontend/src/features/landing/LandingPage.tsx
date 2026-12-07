@@ -1,12 +1,12 @@
 import {
   ArrowRight,
+  BarChart3,
   BellRing,
-  CalendarCheck2,
   Check,
   Headphones,
   ImagePlus,
   ShieldCheck,
-  UserCheck
+  Star
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -90,8 +90,8 @@ export function LandingPage() {
 
             <p className="max-w-xl text-base text-[#635652] sm:text-lg">
               Manicure, cabelo, trancista, estética, sobrancelha, maquiagem, depilação e
-              massoterapia: tenha sua página própria, notificações no celular, lembretes pelo seu
-              WhatsApp e sinal Pix direto sem taxas.{' '}
+              massoterapia: tenha sua página própria, app instalável no celular (PWA), lembretes
+              pelo seu WhatsApp, QR Code Pix com valor preenchido e avaliações reais.{' '}
               <strong className="font-semibold text-[#1F1918]">
                 14 dias grátis, depois R$ 10/mês fixo.
               </strong>
@@ -120,11 +120,11 @@ export function LandingPage() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#177245]" aria-hidden="true" />
-                Notificações no celular (pro e cliente)
+                App instalável (Android e iPhone) + Push
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#177245]" aria-hidden="true" />
-                Cliente agenda sem baixar app
+                QR Code Pix direto sem taxas
               </li>
             </ul>
           </div>
@@ -163,58 +163,58 @@ export function LandingPage() {
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-lg font-bold text-[#1F1918]">
-                  Seu WhatsApp Conectado + Notificações no Celular
+                  WhatsApp Próprio + Notificações no Celular + App PWA
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Conecte seu próprio WhatsApp por QR Code para enviar confirmações e lembretes 2h
-                  antes automaticamente. Você e sua cliente também recebem alertas Push direto na
-                  tela do celular em cada novidade.
+                  Conecte seu WhatsApp por QR Code para enviar confirmações e lembretes 2h antes
+                  automaticamente. Instale o Dondocca na Tela de Início do celular (Android ou
+                  iPhone) e receba alertas Push na tela a cada agendamento ou reagendamento.
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF1F5] text-[#B81D4E]">
-                <UserCheck className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF6E7] text-[#B45309]">
+                <Star className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-lg font-bold text-[#1F1918]">
-                  Área da Cliente com PIN de 4 números
+                  Avaliações Reais (1–5★) + Área da Cliente
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Ao agendar, a própria cliente escolhe uma senha rápida de 4 números e acessa{' '}
-                  <strong>Meus Horários</strong> para ver próximos atendimentos, histórico e
-                  profissionais favoritas — sem baixar app.
+                  2h após o atendimento o sistema pede nota e depoimento automático para exibir na
+                  sua página. Sua cliente acompanha horários em <strong>Meus Horários</strong> com
+                  PIN de 4 números e recuperação em 2 etapas pelo WhatsApp.
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEF6E7] text-[#B45309]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF1F5] text-[#B81D4E]">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-base font-bold text-[#1F1918]">
-                  Sinal Pix Direto + Prazo de Cancelamento
+                  QR Code Pix EMV + Reagendamento 1 Clique
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Peça sinal via Pix direto na sua conta sem taxas e defina o prazo limite de
-                  cancelamento (2h, 6h, 12h ou 24h) com aviso direto no seu WhatsApp.
+                  Gera QR Code Pix Copia e Cola (padrão Banco Central) já com o valor do sinal
+                  preenchido direto na sua conta, mais prazo de cancelamento e reagendamento rápido.
                 </p>
               </div>
             </article>
 
             <article className="dondoca-card-editorial flex flex-col justify-between gap-4 p-6 md:col-span-4">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F4EEE8] text-[#1F1918]">
-                <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+                <BarChart3 className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-base font-bold text-[#1F1918]">
-                  Painel "Hoje" + Encaixe + Caixa do Dia
+                  Relatório Hoje, 7 Dias e Mês + Encaixe
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Veja a fila do dia, faça encaixe manual em segundos, bloqueie folgas e feche o
-                  caixa no Pix, dinheiro ou cartão com ficha da cliente (LGPD).
+                  Acompanhe o Caixa do Dia, faturamento semanal e mensal, ticket médio e serviço
+                  campeão — além de encaixe manual e ficha da cliente (LGPD).
                 </p>
               </div>
             </article>
@@ -225,11 +225,11 @@ export function LandingPage() {
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-base font-bold text-[#1F1918]">
-                  Página de Vendas + Kit QR Code & Status
+                  Página Editável + Kit QR + Tour Guiado
                 </h3>
                 <p className="text-sm text-[#635652]">
-                  Até 12 fotos no portfólio, atendimento em domicílio, pré-triagem, serviços de até
-                  8h, placa de QR Code pro espelho e cartão pronto pros Status.
+                  Edite nome, link (o antigo redireciona sozinho), até 12 fotos, atendimento em
+                  domicílio, placa de QR Code pro espelho e Tour Guiado na 1ª visita.
                 </p>
               </div>
             </article>
@@ -275,19 +275,19 @@ export function LandingPage() {
             <div className="rounded-2xl bg-white p-6 text-[#1F1918] lg:col-span-5">
               <div className="flex items-baseline gap-1.5">
                 <span className="dondoca-titulo text-4xl font-bold text-[#B81D4E]">R$ 10</span>
-                <span className="text-sm font-medium text-[#635652]">/mês no Pix</span>
+                <span className="text-sm font-medium text-[#635652]">/mês no Pix ou Cartão</span>
               </div>
               <p className="mt-1 text-xs text-[#635652]">
-                Comece hoje com 14 dias grátis sem cartão.
+                Comece hoje com 14 dias grátis sem cartão. Liberação automática.
               </p>
 
               <ul className="mt-4 space-y-2 text-xs font-medium text-[#1F1918]">
                 {[
-                  'Agendamentos ilimitados + Encaixe Manual',
-                  'Seu WhatsApp conectado + Notificações Push no celular',
-                  'Área da Cliente (/cliente) com senha de 4 números',
-                  'Sinal Pix direto sem taxas + prazo de cancelamento',
-                  'Página própria + 12 fotos + QR Code + Caixa do Dia'
+                  'Agendamentos ilimitados + Encaixe + Reagendamento 1 clique',
+                  'Seu WhatsApp conectado + Notificações Push + App PWA',
+                  'QR Code Pix Copia e Cola com valor preenchido (zero taxas)',
+                  'Avaliações reais 1–5★ + Área da Cliente com PIN + Reset 2FA',
+                  'Relatório Hoje/7d/Mês + Página editável + Kit QR Code'
                 ].map((beneficio) => (
                   <li key={beneficio} className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0 text-[#177245]" aria-hidden="true" />

@@ -124,6 +124,7 @@ export interface IProfissional extends Document {
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
   trialTerminaEm?: Date;
   assinaturaValidaAte?: Date;
+  avisoRenovacaoEnviadoEm?: Date;
   onboardingConcluido: boolean;
   optInHub: boolean;
   seloVerificado: boolean;
@@ -251,6 +252,7 @@ const ProfissionalSchema = new Schema<IProfissional>(
     },
     trialTerminaEm: { type: Date },
     assinaturaValidaAte: { type: Date },
+    avisoRenovacaoEnviadoEm: { type: Date },
     onboardingConcluido: { type: Boolean, default: false },
     optInHub: { type: Boolean, default: false },
     seloVerificado: { type: Boolean, default: false },

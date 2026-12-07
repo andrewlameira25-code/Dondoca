@@ -5,13 +5,15 @@ import { ClienteModel } from '../models/Cliente';
 import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
 import { formatBelemDateTimePtBR } from '../services/slots.service';
-import { sendPushToClient } from '../services/push.service';
+import { sendPushToClient, sendPushToPro } from '../services/push.service';
 import { evaluateTrialMilestone } from '../services/trial.service';
 import { sendAndLogWhatsApp } from '../services/whatsapp.service';
 
 let isRunningExpiration = false;
 let isRunningReminders = false;
 let isRunningTrial = false;
+let isRunningReviews = false;
+let isRunningRenewal = false;
 
 export async function runExpirationJob(now = new Date()): Promise<number> {
   if (isRunningExpiration) return 0;
@@ -236,6 +238,108 @@ export async function runTrialRuleJob(now = new Date()): Promise<number> {
   }
 }
 
+export async function runReviewRequestJob(now = new Date()): Promise<number> {
+  if (isRunningReviews) return 0;
+  isRunningReviews = true;
+
+  try {
+    const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+    const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    const candidates = await AgendamentoModel.find({
+      status: 'concluido',
+      avaliacaoSolicitadaEm: null,
+      avaliacaoEnviada: { $ne: true },
+      updatedAt: { $lte: twoHoursAgo, $gte: dayAgo }
+    })
+      .select('_id')
+      .limit(30)
+      .lean();
+
+    let sent = 0;
+    const appUrl = env.APP_PUBLIC_URL.replace(/\/+$/, '');
+
+    for (const c of candidates) {
+      const locked = await AgendamentoModel.findOneAndUpdate(
+        { _id: c._id, avaliacaoSolicitadaEm: null },
+        { $set: { avaliacaoSolicitadaEm: now } },
+        { new: true }
+      );
+      if (!locked) continue;
+
+      const [pro, cli] = await Promise.all([
+        ProfissionalModel.findById(locked.profissionalId).select('nomeFantasia').lean(),
+        ClienteModel.findById(locked.clienteId).select('nome whatsapp').lean()
+      ]);
+
+      if (pro && cli?.whatsapp) {
+        const link = `${appUrl}/agendamento/${locked.tokenConfirmacao}`;
+        await sendAndLogWhatsApp({
+          profissionalId: locked.profissionalId,
+          agendamentoId: locked._id,
+          to: cli.whatsapp,
+          tipo: 'avaliacao',
+          text: `Oi ${cli.nome}! Obrigada por atender com ${pro.nomeFantasia}. Como foi seu atendimento de ${locked.servicoSnapshot.nome}? Avalie em 10 segundos (1 a 5 estrelas): ${link}`
+        });
+        await sendPushToClient(cli.whatsapp, {
+          title: `Como foi com ${pro.nomeFantasia}?`,
+          body: `Toque para dar sua nota (1 a 5 estrelas) para ${locked.servicoSnapshot.nome}.`,
+          url: `/agendamento/${locked.tokenConfirmacao}`
+        });
+        sent += 1;
+      }
+    }
+
+    return sent;
+  } finally {
+    isRunningReviews = false;
+  }
+}
+
+export async function runRenewalReminderJob(now = new Date()): Promise<number> {
+  if (isRunningRenewal) return 0;
+  isRunningRenewal = true;
+
+  try {
+    const inThreeDays = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const fiveDaysAgo = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
+    const appUrl = env.APP_PUBLIC_URL.replace(/\/+$/, '');
+
+    const pros = await ProfissionalModel.find({
+      statusAssinatura: 'pro',
+      assinaturaValidaAte: { $gt: now, $lte: inThreeDays },
+      $or: [{ avisoRenovacaoEnviadoEm: null }, { avisoRenovacaoEnviadoEm: { $lte: fiveDaysAgo } }]
+    }).limit(50);
+
+    let sent = 0;
+    for (const pro of pros) {
+      const dias = Math.max(
+        1,
+        Math.ceil(((pro.assinaturaValidaAte?.getTime() || now.getTime()) - now.getTime()) / 86400000)
+      );
+      pro.avisoRenovacaoEnviadoEm = now;
+      await pro.save();
+
+      await sendAndLogWhatsApp({
+        profissionalId: pro._id,
+        to: pro.whatsapp,
+        tipo: 'trial',
+        text: `Oi ${pro.nomeFantasia}! Sua assinatura Dondocca Pro vence em ${dias} dia(s). Renove por R$ 10/mês no Pix ou Cartão direto no seu painel: ${appUrl}/painel`
+      });
+      await sendPushToPro(pro._id, {
+        title: `Sua assinatura vence em ${dias} dia(s)`,
+        body: 'Renove por R$ 10/mês no Pix ou Cartão para manter sua agenda ilimitada ativa.',
+        url: '/painel'
+      });
+      sent += 1;
+    }
+
+    return sent;
+  } finally {
+    isRunningRenewal = false;
+  }
+}
+
 export function startSchedulerWorkers(): void {
   const tz = env.APP_TIMEZONE;
 
@@ -253,18 +357,32 @@ export function startSchedulerWorkers(): void {
     { timezone: tz }
   );
 
-  // Diariamente às 09:00 em America/Belem: régua de Trial 14 dias
+  // A cada 15 minutos: pede avaliação 2h após conclusão
   cron.schedule(
-    '0 9 * * *',
+    '*/15 * * * *',
     async () => {
       try {
-        await runTrialRuleJob();
+        await runReviewRequestJob();
       } catch (err) {
-        console.error('[Cron:Trial] Erro:', err);
+        console.error('[Cron:Avaliacao] Erro:', err);
       }
     },
     { timezone: tz }
   );
 
-  console.log(`[Workers] Crons de agenda e trial iniciados (fuso: ${tz}).`);
+  // Diariamente às 09:00 em America/Belem: régua de Trial 14 dias + aviso renovação 3 dias antes
+  cron.schedule(
+    '0 9 * * *',
+    async () => {
+      try {
+        await runTrialRuleJob();
+        await runRenewalReminderJob();
+      } catch (err) {
+        console.error('[Cron:Trial/Renovacao] Erro:', err);
+      }
+    },
+    { timezone: tz }
+  );
+
+  console.log(`[Workers] Crons de agenda, avaliação e renovação iniciados (fuso: ${tz}).`);
 }

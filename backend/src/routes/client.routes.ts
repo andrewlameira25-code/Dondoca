@@ -8,6 +8,7 @@ import { ClientAuthenticatedRequest, requireClientAuth } from '../middlewares/au
 import { AgendamentoModel } from '../models/Agendamento';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
+import { requestOtpReset, verifyAndConsumeOtp } from '../services/otp.service';
 import { savePushSubscription } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
 
@@ -334,3 +335,94 @@ clientRouter.post(
     }
   }
 );
+
+// Reset de PIN da cliente em 2 etapas (OTP 6 dígitos via WhatsApp)
+clientRouter.post('/auth/forgot-pin/request', clientAuthLimiter, async (req, res, next) => {
+  try {
+    const rawWa = typeof req.body?.whatsapp === 'string' ? req.body.whatsapp : '';
+    const whatsapp = normalizeWhatsappBR(rawWa);
+    if (whatsapp.length < 12) {
+      res.status(400).json({ error: 'INVALID_WHATSAPP', message: 'Informe seu WhatsApp com DDD.' });
+      return;
+    }
+
+    const conta = await ContaClienteModel.findOne({ whatsapp }).select('nome').lean();
+    if (!conta) {
+      res.status(404).json({
+        error: 'NOT_FOUND',
+        message: 'Nenhuma conta encontrada com este WhatsApp. Clique em "Criar acesso rápido".'
+      });
+      return;
+    }
+
+    const result = await requestOtpReset({
+      targetType: 'client',
+      whatsapp,
+      nome: conta.nome
+    });
+
+    if (!result.sent) {
+      if (result.cooldownSeconds) {
+        res.status(429).json({
+          error: 'COOLDOWN',
+          message: `Aguarde ${result.cooldownSeconds}s antes de pedir outro código.`
+        });
+        return;
+      }
+      res.status(503).json({ error: 'WHATSAPP_UNAVAILABLE', message: result.error });
+      return;
+    }
+
+    res.json({
+      sent: true,
+      message: 'Enviamos um código de 6 dígitos no seu WhatsApp! Ele vale por 10 minutos.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+clientRouter.post('/auth/forgot-pin/confirm', clientAuthLimiter, async (req, res, next) => {
+  try {
+    const schema = z.object({
+      whatsapp: z.string().trim().min(10),
+      codigo: z.string().trim().regex(/^\d{6}$/, 'Informe o código de 6 dígitos.'),
+      novoPin: z.string().trim().regex(pinRegex, 'O novo PIN deve ter exatamente 4 números.')
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        message: 'Verifique o código de 6 dígitos e o novo PIN de 4 números.'
+      });
+      return;
+    }
+
+    const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
+    const conta = await ContaClienteModel.findOne({ whatsapp });
+    if (!conta) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Conta não encontrada.' });
+      return;
+    }
+
+    const otpCheck = await verifyAndConsumeOtp({
+      targetType: 'client',
+      whatsapp,
+      codigo: parsed.data.codigo
+    });
+    if (!otpCheck.ok) {
+      res.status(400).json({ error: 'INVALID_OTP', message: otpCheck.error });
+      return;
+    }
+
+    conta.pinHash = await bcrypt.hash(parsed.data.novoPin, 10);
+    await conta.save();
+
+    res.json({
+      reset: true,
+      message: 'PIN atualizado com sucesso! Agora você já pode entrar com os novos 4 números.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});

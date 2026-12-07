@@ -101,6 +101,9 @@ export function OnboardingPage() {
   const [copied, setCopied] = useState(false);
 
   const [pro, setPro] = useState<Profissional | null>(null);
+  const [nome, setNome] = useState('');
+  const [nomeFantasia, setNomeFantasia] = useState('');
+  const [bairro, setBairro] = useState('');
   const [categoria, setCategoria] = useState<CategoriaProfissional>('manicure');
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [horarios, setHorarios] = useState<HorariosFuncionamento>({});
@@ -129,6 +132,9 @@ export function OnboardingPage() {
         const preset = CATEGORIAS_CATALOGO[cat] || CATEGORIAS_CATALOGO.manicure;
 
         setPro(profissional);
+        setNome(profissional.nome || '');
+        setNomeFantasia(profissional.nomeFantasia || '');
+        setBairro(profissional.bairro || '');
         setCategoria(cat);
         setServicos(
           profissional.servicos.length > 0
@@ -246,6 +252,9 @@ export function OnboardingPage() {
           taxaDeslocamento: modalidade === 'espaco_proprio' ? 0 : taxaDeslocamento
         };
       } else if (step === 3) {
+        if (nome.trim()) payload.nome = nome.trim();
+        if (nomeFantasia.trim()) payload.nomeFantasia = nomeFantasia.trim();
+        if (bairro.trim()) payload.bairro = bairro.trim();
         payload.bio = bio;
         payload.rua = rua;
         payload.temaCor = temaCor;
@@ -263,7 +272,7 @@ export function OnboardingPage() {
           chavePix: chavePix.trim(),
           perguntasPreTriagem
         };
-        if (pro && !pro.slugTravado && slug.trim() !== pro.slug) {
+        if (pro && slug.trim() && slug.trim() !== pro.slug) {
           payload.slug = slug.trim();
         }
       }
@@ -765,25 +774,60 @@ export function OnboardingPage() {
               </p>
             </div>
 
+            <div className="space-y-3 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                  Nome do seu espaço / negócio (ex: Ana Unhas)
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={nomeFantasia}
+                  onChange={(e) => setNomeFantasia(e.target.value)}
+                  placeholder="Ex: Studio Ana Unhas"
+                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm text-[#1F1918]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Seu nome</label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Bairro</label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={bairro}
+                    onChange={(e) => setBairro(e.target.value)}
+                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                Seu link exclusivo {pro.slugTravado && '(travado)'}
+                Seu link exclusivo (se mudar, o antigo redireciona sozinho)
               </label>
               <div className="flex items-center rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-xs">
                 <span className="text-[#635652]">dondocca.vercel.app/m/</span>
                 <input
                   type="text"
-                  disabled={pro.slugTravado}
                   value={slug}
                   onChange={(e) => setSlug(e.target.value)}
-                  className="ml-0.5 flex-1 bg-transparent text-sm font-bold text-[#B81D4E] focus:outline-none disabled:text-[#635652]"
+                  className="ml-0.5 flex-1 bg-transparent text-sm font-bold text-[#B81D4E] focus:outline-none"
                 />
               </div>
-              {!pro.slugTravado && (
-                <p className="mt-1 text-[11px] text-[#635652]">
-                  Prévia: <strong>/m/{slugPreview(slug)}</strong>
-                </p>
-              )}
+              <p className="mt-1 text-[11px] text-[#635652]">
+                Prévia: <strong>/m/{slugPreview(slug)}</strong>
+              </p>
             </div>
 
             {/* Chave Pix (RF46) */}

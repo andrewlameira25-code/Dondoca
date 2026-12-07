@@ -3,7 +3,14 @@ import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CATEGORIAS_LISTA, CategoriaProfissional } from '../data/categorias';
 import '../features/landing/landing.css';
-import { ApiError, loginPro, registerPro, setToken } from '../lib/api';
+import {
+  ApiError,
+  confirmProPasswordReset,
+  loginPro,
+  registerPro,
+  requestProPasswordReset,
+  setToken
+} from '../lib/api';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../lib/support';
 
 interface AuthPageProps {
@@ -25,6 +32,9 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [senha, setSenha] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [resetStep, setResetStep] = useState<'none' | 'request' | 'confirm'>('none');
+  const [resetCodigo, setResetCodigo] = useState('');
+  const [resetFeedback, setResetFeedback] = useState('');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -169,6 +179,126 @@ export function AuthPage({ mode }: AuthPageProps) {
           >
             {loading ? 'Aguarde...' : isRegister ? 'Começar 14 dias grátis' : 'Entrar'}
           </button>
+
+          {!isRegister && resetStep === 'none' && (
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setResetStep('request');
+                  setError('');
+                  setResetFeedback('');
+                }}
+                className="text-xs font-semibold text-[#B81D4E] hover:underline"
+              >
+                Esqueci minha senha — redefinir em 2 etapas pelo WhatsApp
+              </button>
+            </div>
+          )}
+
+          {!isRegister && resetStep !== 'none' && (
+            <div className="space-y-3 rounded-xl border border-[#B81D4E]/25 bg-[#FFF7F9] p-3.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#1F1918]">
+                  {resetStep === 'request'
+                    ? 'Etapa 1 de 2 — Receber código no WhatsApp'
+                    : 'Etapa 2 de 2 — Código + Nova Senha'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetStep('none');
+                    setResetCodigo('');
+                    setResetFeedback('');
+                  }}
+                  className="text-[11px] font-semibold text-[#635652] hover:text-[#1F1918]"
+                >
+                  Cancelar
+                </button>
+              </div>
+
+              {resetFeedback && (
+                <p className="text-xs font-semibold text-[#177245]">{resetFeedback}</p>
+              )}
+
+              {resetStep === 'request' ? (
+                <button
+                  type="button"
+                  disabled={loading || whatsapp.replace(/\D/g, '').length < 10}
+                  onClick={async () => {
+                    setLoading(true);
+                    setError('');
+                    setResetFeedback('');
+                    try {
+                      const res = await requestProPasswordReset(whatsapp);
+                      setResetFeedback(res.message);
+                      setResetStep('confirm');
+                    } catch (err) {
+                      setError(
+                        err instanceof ApiError
+                          ? err.message
+                          : 'Não foi possível enviar o código agora.'
+                      );
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="w-full rounded-lg bg-[#1F1918] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {loading
+                    ? 'Enviando código...'
+                    : 'Enviar código de 6 dígitos no meu WhatsApp'}
+                </button>
+              ) : (
+                <div className="space-y-2.5">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={resetCodigo}
+                    onChange={(e) => setResetCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Código de 6 dígitos do WhatsApp"
+                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-center font-mono text-sm tracking-[0.35em]"
+                  />
+                  <input
+                    type="password"
+                    minLength={6}
+                    value={senha}
+                    onChange={(e) => setSenha(e.target.value)}
+                    placeholder="Nova senha (mínimo 6 caracteres)"
+                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={loading || resetCodigo.length !== 6 || senha.length < 6}
+                    onClick={async () => {
+                      setLoading(true);
+                      setError('');
+                      try {
+                        const res = await confirmProPasswordReset({
+                          whatsapp,
+                          codigo: resetCodigo,
+                          novaSenha: senha
+                        });
+                        setResetFeedback(res.message);
+                        setResetStep('none');
+                        setResetCodigo('');
+                      } catch (err) {
+                        setError(
+                          err instanceof ApiError ? err.message : 'Erro ao redefinir sua senha.'
+                        );
+                      } finally {
+                        setLoading(false);
+                      }
+                    }}
+                    className="w-full rounded-lg bg-[#177245] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    {loading ? 'Salvando...' : 'Confirmar nova senha'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="border-t border-[#F4EEE8] pt-3 text-center">
             <a

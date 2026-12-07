@@ -138,3 +138,9 @@ Acesso opcional da cliente final à Área da Cliente (`/cliente`) com PIN numér
 - `status`: `'pendente' | 'pago' | 'expirado'`
 - `checkoutUrl`, `slug`, `transactionNsu`, `receiptUrl`, `captureMethod`, `pagoEm`
 - Campo adicionado em `profissionais`: `assinaturaValidaAte` (`Date`, opcional) para controle dos 30 dias ativos.
+
+
+## 8. Coleções `reset_codigos` (OTP 2 Etapas) e `avaliacoes` (1–5 estrelas)
+- `reset_codigos`: `{ targetType: 'pro' | 'client', whatsapp, codigoHash (bcrypt), tentativas, expiresAt (TTL 10 min) }`
+- `avaliacoes`: `{ agendamentoId (único), profissionalId, clienteNome, servicoNome, nota (1–5), comentario }`
+- Campos adicionais: `profissionais.avisoRenovacaoEnviadoEm`, `agendamentos.avaliacaoSolicitadaEm`, `agendamentos.avaliacaoEnviada`.

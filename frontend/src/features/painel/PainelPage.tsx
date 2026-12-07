@@ -38,6 +38,7 @@ import {
   fetchProBookings,
   getToken,
   ProBookingItem,
+  rescheduleProBooking,
   updateProBookingStatus
 } from '../../lib/api';
 import { Profissional } from '../../types/profile';
@@ -156,6 +157,9 @@ export function PainelPage() {
   const [bookings, setBookings] = useState<ProBookingItem[]>([]);
   const [caixa, setCaixa] = useState<CaixaResumo | null>(null);
   const [concludingId, setConcludingId] = useState<string | null>(null);
+  const [reschedulingId, setReschedulingId] = useState<string | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState(hojeYMD);
+  const [rescheduleHora, setRescheduleHora] = useState('14:00');
   const [showEncaixeModal, setShowEncaixeModal] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
@@ -678,6 +682,59 @@ export function PainelPage() {
                               ))}
                             </div>
                           </div>
+                        ) : reschedulingId === item._id ? (
+                          <div className="space-y-2 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3">
+                            <p className="text-xs font-semibold text-[#1F1918]">
+                              Mover horário (cliente recebe aviso no celular)
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <input
+                                type="date"
+                                value={rescheduleDate}
+                                onChange={(e) => setRescheduleDate(e.target.value)}
+                                className="rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs"
+                              />
+                              <input
+                                type="time"
+                                value={rescheduleHora}
+                                onChange={(e) => setRescheduleHora(e.target.value)}
+                                className="rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setErrorMsg('');
+                                  try {
+                                    await rescheduleProBooking(item._id, {
+                                      data: rescheduleDate,
+                                      hora: rescheduleHora
+                                    });
+                                    setReschedulingId(null);
+                                    await loadDayData(selectedDate);
+                                    showToast('Horário reagendado e cliente avisada!');
+                                  } catch (err) {
+                                    setErrorMsg(
+                                      err instanceof ApiError
+                                        ? err.message
+                                        : 'Erro ao reagendar horário.'
+                                    );
+                                  }
+                                }}
+                                className="flex-1 rounded-md bg-[#B81D4E] py-1.5 text-xs font-semibold text-white"
+                              >
+                                Salvar novo horário
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setReschedulingId(null)}
+                                className="rounded-md border border-[#EAE2DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#635652]"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
                         ) : (
                           ['pendente', 'confirmado'].includes(item.status) && (
                             <div className="flex flex-wrap gap-2 border-t border-[#F4EEE8] pt-3">
@@ -709,6 +766,17 @@ export function PainelPage() {
                                 className="dondoca-cta-primario inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"
                               >
                                 <Wallet className="h-3.5 w-3.5" aria-hidden="true" /> Concluir & Pago
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReschedulingId(item._id);
+                                  setRescheduleDate(selectedDate);
+                                  setRescheduleHora(formatTimeBelem(item.dataHora));
+                                }}
+                                className="rounded-md border border-[#EAE2DA] bg-[#FAF7F4] px-2.5 py-1.5 text-xs font-semibold text-[#1F1918] hover:bg-[#F4EEE8]"
+                              >
+                                Reagendar
                               </button>
                               <button
                                 type="button"

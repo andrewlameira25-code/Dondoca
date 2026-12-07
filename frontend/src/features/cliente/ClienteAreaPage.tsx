@@ -19,12 +19,14 @@ import {
   ClientBookingItem,
   ClientProfile,
   ClientStoreItem,
+  confirmClientPinReset,
   fetchClientBookings,
   fetchClientMe,
   fetchClientStores,
   getClientToken,
   loginClientAccount,
   registerClientAccount,
+  requestClientPinReset,
   saveClientSession
 } from '../../lib/clientApi';
 import { GuidedTour, TourStep } from '../../components/GuidedTour';
@@ -84,6 +86,9 @@ const CLIENTE_TOUR_STEPS: TourStep[] = [
 
 export function ClienteAreaPage() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [resetStep, setResetStep] = useState<'none' | 'request' | 'confirm'>('none');
+  const [resetCodigo, setResetCodigo] = useState('');
+  const [resetFeedback, setResetFeedback] = useState('');
   const [tourOpen, setTourOpen] = useState(false);
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -271,6 +276,128 @@ export function ClienteAreaPage() {
                     : 'Ver meus horários'}
               </button>
             </form>
+
+            {/* Redefinir PIN em 2 etapas pelo WhatsApp */}
+            {authMode === 'login' && resetStep === 'none' && (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetStep('request');
+                    setAuthError('');
+                    setResetFeedback('');
+                  }}
+                  className="text-xs font-semibold text-[#B81D4E] hover:underline"
+                >
+                  Esqueci meu PIN — redefinir em 2 etapas pelo WhatsApp
+                </button>
+              </div>
+            )}
+
+            {resetStep !== 'none' && (
+              <div className="space-y-3 rounded-xl border border-[#B81D4E]/25 bg-[#FFF7F9] p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-[#1F1918]">
+                    {resetStep === 'request'
+                      ? 'Etapa 1 de 2 — Receber código no WhatsApp'
+                      : 'Etapa 2 de 2 — Código + Novo PIN'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetStep('none');
+                      setResetCodigo('');
+                      setResetFeedback('');
+                    }}
+                    className="text-[11px] font-semibold text-[#635652] hover:text-[#1F1918]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+
+                {resetFeedback && (
+                  <p className="text-xs font-semibold text-[#177245]">{resetFeedback}</p>
+                )}
+
+                {resetStep === 'request' ? (
+                  <button
+                    type="button"
+                    disabled={authLoading || whatsapp.replace(/\D/g, '').length < 10}
+                    onClick={async () => {
+                      setAuthLoading(true);
+                      setAuthError('');
+                      setResetFeedback('');
+                      try {
+                        const res = await requestClientPinReset(whatsapp);
+                        setResetFeedback(res.message);
+                        setResetStep('confirm');
+                      } catch (err) {
+                        setAuthError(
+                          err instanceof ApiError
+                            ? err.message
+                            : 'Não foi possível enviar o código agora.'
+                        );
+                      } finally {
+                        setAuthLoading(false);
+                      }
+                    }}
+                    className="w-full rounded-lg bg-[#1F1918] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    {authLoading
+                      ? 'Enviando código...'
+                      : 'Enviar código de 6 dígitos no meu WhatsApp'}
+                  </button>
+                ) : (
+                  <div className="space-y-2.5">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={resetCodigo}
+                      onChange={(e) => setResetCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Código de 6 dígitos do WhatsApp"
+                      className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-center font-mono text-sm tracking-[0.35em]"
+                    />
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="Novo PIN de 4 números"
+                      className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-center font-mono text-sm tracking-[0.4em]"
+                    />
+                    <button
+                      type="button"
+                      disabled={authLoading || resetCodigo.length !== 6 || pin.length !== 4}
+                      onClick={async () => {
+                        setAuthLoading(true);
+                        setAuthError('');
+                        try {
+                          const res = await confirmClientPinReset({
+                            whatsapp,
+                            codigo: resetCodigo,
+                            novoPin: pin
+                          });
+                          setResetFeedback(res.message);
+                          setResetStep('none');
+                          setResetCodigo('');
+                        } catch (err) {
+                          setAuthError(
+                            err instanceof ApiError ? err.message : 'Erro ao redefinir seu PIN.'
+                          );
+                        } finally {
+                          setAuthLoading(false);
+                        }
+                      }}
+                      className="w-full rounded-lg bg-[#177245] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      {authLoading ? 'Salvando...' : 'Confirmar novo PIN'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Link oficial do Atendente Suporte para reset de senha / dúvidas */}
             <div className="border-t border-[#F4EEE8] pt-3 text-center">

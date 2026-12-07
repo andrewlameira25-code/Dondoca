@@ -125,6 +125,7 @@ export interface BookingSummary {
     status: 'aguardando' | 'confirmado';
     confirmadoEm?: string;
   } | null;
+  avaliacaoEnviada?: boolean;
   servico: {
     servicoId?: string;
     nome: string;
@@ -438,4 +439,70 @@ export async function verifyProSubscriptionPayment(payload?: {
     { method: 'POST', body: JSON.stringify(payload || {}) },
     true
   );
+}
+
+
+export async function requestProPasswordReset(
+  whatsapp: string
+): Promise<{ sent: boolean; message: string }> {
+  return request('/auth/forgot-password/request', {
+    method: 'POST',
+    body: JSON.stringify({ whatsapp })
+  });
+}
+
+export async function confirmProPasswordReset(payload: {
+  whatsapp: string;
+  codigo: string;
+  novaSenha: string;
+}): Promise<{ reset: boolean; message: string }> {
+  return request('/auth/forgot-password/confirm', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export interface FinanceiroPeriodoResumo {
+  totalRecebido: number;
+  atendimentos: number;
+  ticketMedio: number;
+  servicoCampeao: { nome: string; qtd: number; valor: number } | null;
+}
+
+export async function fetchProFinanceiroResumo(): Promise<{
+  semana: FinanceiroPeriodoResumo;
+  mes: FinanceiroPeriodoResumo;
+}> {
+  return request('/pro/financeiro/resumo', { method: 'GET' }, true);
+}
+
+export async function rescheduleProBooking(
+  id: string,
+  payload: { data: string; hora: string }
+): Promise<{ agendamento: ProBookingItem }> {
+  return request(
+    `/pro/agendamentos/${encodeURIComponent(id)}/reagendar`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    true
+  );
+}
+
+export async function submitBookingReview(
+  token: string,
+  payload: { nota: number; comentario?: string }
+): Promise<{ message: string }> {
+  return request(`/public/agendamentos/${encodeURIComponent(token)}/avaliar`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function reschedulePublicBooking(
+  token: string,
+  payload: { data: string; hora: string }
+): Promise<{ dataHora: string; dataFim: string; message: string }> {
+  return request(`/public/agendamentos/${encodeURIComponent(token)}/reagendar`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload)
+  });
 }

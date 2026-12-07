@@ -658,3 +658,134 @@ proPanelRouter.post('/assinatura/verificar', async (req: AuthenticatedRequest, r
     next(err);
   }
 });
+
+// 8. Relatório Financeiro Semanal e Mensal + Serviço Mais Vendido
+proPanelRouter.get('/financeiro/resumo', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const hojeYMD = getTodayBelemYMD();
+    const { fim: fimHoje } = getBelemDayBounds(hojeYMD);
+    const inicio7d = new Date(fimHoje.getTime() - 7 * 24 * 60 * 60 * 1000 + 1);
+    const inicioMesYMD = `${hojeYMD.slice(0, 7)}-01`;
+    const { inicio: inicioMes } = getBelemDayBounds(inicioMesYMD);
+
+    const [concluidos7d, concluidosMes] = await Promise.all([
+      AgendamentoModel.find({
+        profissionalId: req.tenantId,
+        status: 'concluido',
+        dataHora: { $gte: inicio7d, $lte: fimHoje }
+      })
+        .select('servicoSnapshot pagamento')
+        .lean(),
+      AgendamentoModel.find({
+        profissionalId: req.tenantId,
+        status: 'concluido',
+        dataHora: { $gte: inicioMes, $lte: fimHoje }
+      })
+        .select('servicoSnapshot pagamento')
+        .lean()
+    ]);
+
+    const summarize = (list: typeof concluidosMes) => {
+      let totalRecebido = 0;
+      const porServico = new Map<string, { nome: string; qtd: number; valor: number }>();
+
+      for (const item of list) {
+        const valor = item.pagamento?.valorPago ?? item.servicoSnapshot.preco;
+        totalRecebido += valor;
+        const nome = item.servicoSnapshot.nome;
+        const prev = porServico.get(nome) || { nome, qtd: 0, valor: 0 };
+        prev.qtd += 1;
+        prev.valor += valor;
+        porServico.set(nome, prev);
+      }
+
+      const ranking = Array.from(porServico.values()).sort((a, b) => b.qtd - a.qtd || b.valor - a.valor);
+      const servicoCampeao = ranking[0] || null;
+
+      return {
+        totalRecebido,
+        atendimentos: list.length,
+        ticketMedio: list.length > 0 ? Math.round((totalRecebido / list.length) * 100) / 100 : 0,
+        servicoCampeao
+      };
+    };
+
+    res.json({
+      semana: summarize(concluidos7d),
+      mes: summarize(concluidosMes)
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 9. Reagendamento em 1 clique pela empreendedora
+const proRescheduleSchema = z.object({
+  data: z.string().regex(dateRegex, 'Data inválida (YYYY-MM-DD)'),
+  hora: z.string().regex(timeRegex, 'Hora inválida (HH:MM)')
+});
+
+proPanelRouter.patch('/agendamentos/:id/reagendar', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const parsed = proRescheduleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Informe nova data e horário válidos.' });
+      return;
+    }
+
+    const agendamento = await AgendamentoModel.findOne({
+      _id: req.params.id,
+      profissionalId: req.tenantId
+    });
+    if (!agendamento) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Agendamento não encontrado.' });
+      return;
+    }
+
+    if (!['pendente', 'confirmado'].includes(agendamento.status)) {
+      res.status(400).json({
+        error: 'INVALID_STATUS',
+        message: 'Apenas agendamentos pendentes ou confirmados podem ser reagendados.'
+      });
+      return;
+    }
+
+    const dataHora = parseBelemDateTime(parsed.data.data, parsed.data.hora);
+    const dataFim = new Date(dataHora.getTime() + agendamento.servicoSnapshot.duracaoMin * 60 * 1000);
+
+    const conflito = await AgendamentoModel.exists({
+      _id: { $ne: agendamento._id },
+      profissionalId: req.tenantId,
+      status: { $in: ['pendente', 'confirmado'] },
+      dataHora: { $lt: dataFim },
+      dataFim: { $gt: dataHora }
+    });
+
+    if (conflito) {
+      res.status(409).json({
+        error: 'SLOT_CONFLICT',
+        message: 'Já existe outro atendimento marcado nesse horário.'
+      });
+      return;
+    }
+
+    agendamento.dataHora = dataHora;
+    agendamento.dataFim = dataFim;
+    agendamento.lembretesEnviados.lembrete2h = undefined;
+    agendamento.lembretesEnviados.lembrete24h = undefined;
+    await agendamento.save();
+
+    const cli = await ClienteModel.findById(agendamento.clienteId).select('whatsapp').lean();
+    if (cli?.whatsapp) {
+      await sendPushToClient(cli.whatsapp, {
+        title: 'Seu horário foi reagendado',
+        body: `${agendamento.servicoSnapshot.nome} foi movido para ${parsed.data.data.split('-').reverse().join('/')} às ${parsed.data.hora}.`,
+        url: `/agendamento/${agendamento.tokenConfirmacao}`
+      });
+    }
+
+    res.json({ agendamento });
+  } catch (err) {
+    next(err);
+  }
+});

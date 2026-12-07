@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageCircle,
   Share2,
+  Star,
   X
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
@@ -650,6 +651,44 @@ export function PublicProfilePage() {
       {/* Blocos dinâmicos */}
       <div className={`mx-auto max-w-lg space-y-4 px-4 ${isMinimal ? 'mt-5' : '-mt-6 relative'}`}>
         {cfg.ordemBlocos.map((bloco) => renderBlock(bloco))}
+
+        {/* Prova social — Avaliações reais de clientes */}
+        {profile.totalAvaliacoes > 0 && (
+          <section className="dondoca-card-editorial space-y-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="dondoca-titulo text-base font-bold text-[#1F1918]">
+                Avaliações de clientes
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF6E7] px-2.5 py-1 text-xs font-bold text-[#B45309]">
+                <Star className="h-3.5 w-3.5 fill-[#F59E0B] text-[#F59E0B]" aria-hidden="true" />
+                {profile.notaMedia.toFixed(1)} ({profile.totalAvaliacoes})
+              </span>
+            </div>
+            {profile.avaliacoesRecentes && profile.avaliacoesRecentes.length > 0 && (
+              <div className="space-y-2.5">
+                {profile.avaliacoesRecentes.map((av) => (
+                  <article
+                    key={av._id}
+                    className="rounded-xl border border-[#F1EAE3] bg-[#FAF7F4] p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-[#1F1918]">{av.clienteNome}</strong>
+                      <span className="inline-flex items-center gap-0.5 text-[#F59E0B]">
+                        {Array.from({ length: av.nota }).map((_, idx) => (
+                          <Star key={idx} className="h-3 w-3 fill-current" aria-hidden="true" />
+                        ))}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#8E817C]">{av.servicoNome}</p>
+                    {av.comentario && (
+                      <p className="mt-1 text-xs text-[#4A3F3D]">“{av.comentario}”</p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <footer className="space-y-1.5 pt-3 text-center text-[11px] text-[#8E817C]">
           <p>

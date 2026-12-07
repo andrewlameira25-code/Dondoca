@@ -71,3 +71,13 @@
 - [x] **Página de Vendas Raiz (`/`) atualizada** com proposta completa multi-categorias (9 áreas), WhatsApp conectado + Notificações Push, Área da Cliente (`/cliente`) com PIN de 4 números, Sinal Pix direto sem taxas, Prazo de Cancelamento, Encaixe Manual, FAQ atualizado e Suporte Oficial no rodapé.
 - [x] **Assinatura Mensal Automatizada via InfinitePay Checkout API** (Pix e Cartão, validação dupla server-to-server via `/payment_check`, liberação automática de 30 dias + Push de confirmação + banner no `/painel`).
 - [x] **Tour Guiado Interativo** na 1ª visita + botão `? Tour` em `/onboarding`, `/painel` e `/cliente`.
+- [x] **Pacote Completo de Melhorias Beta (9 entregas):**
+  1. Edição de Nome do Espaço (`nomeFantasia`), Seu Nome e Bairro em `/painel/pagina` e `/onboarding`.
+  2. Troca livre do link (`/m/slug`) com redirecionamento 301 automático dos links antigos (`slugsAnteriores`).
+  3. PWA Instalável (`manifest.webmanifest` + ícones Dondocca + meta tags Apple iOS).
+  4. QR Code Pix Copia e Cola (BR Code EMV padrão Banco Central com valor preenchido, custo R$ 0) no Sinal da Profissional.
+  5. Redefinição de senha (empreendedora) e PIN (cliente) em **2 etapas** via código OTP de 6 dígitos no WhatsApp.
+  6. Lembrete automático de renovação de assinatura (3 dias antes de vencer, Push + WhatsApp).
+  7. Avaliação pós-atendimento (1 a 5 estrelas) solicitada 2h após conclusão + prova social real em `/m/:slug`.
+  8. Relatório financeiro **Hoje | 7 dias | Mês** com ticket médio e serviço campeão no Painel.
+  9. Reagendamento em 1 clique tanto pela cliente (`/agendamento/:token`) quanto pela profissional (`/painel`).

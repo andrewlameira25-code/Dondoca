@@ -129,6 +129,14 @@ export interface PublicProfissional {
   seloVerificado: boolean;
   notaMedia: number;
   totalAvaliacoes: number;
+  avaliacoesRecentes?: Array<{
+    _id: string;
+    clienteNome: string;
+    servicoNome: string;
+    nota: number;
+    comentario?: string;
+    createdAt: string;
+  }>;
   servicos: Servico[];
   portfolio: PortfolioItem[];
   paginaConfig: PaginaConfig;

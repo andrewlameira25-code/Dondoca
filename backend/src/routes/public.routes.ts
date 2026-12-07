@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { AgendamentoModel } from '../models/Agendamento';
+import { AvaliacaoModel } from '../models/Avaliacao';
 import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
@@ -102,6 +103,12 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
 
     const maxPhotos = profissional.statusAssinatura === 'free' ? 5 : 12;
 
+    const avaliacoesRecentes = await AvaliacaoModel.find({ profissionalId: profissional._id })
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .select('clienteNome servicoNome nota comentario createdAt')
+      .lean();
+
     res.json({
       profissional: {
         nomeFantasia: profissional.nomeFantasia,
@@ -117,6 +124,7 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
         seloVerificado: profissional.seloVerificado,
         notaMedia: profissional.notaMedia,
         totalAvaliacoes: profissional.totalAvaliacoes,
+        avaliacoesRecentes,
         servicos: servicosAtivos,
         portfolio: (profissional.portfolio || []).slice(0, maxPhotos),
         paginaConfig,
@@ -509,6 +517,7 @@ publicRouter.get('/agendamentos/:token', async (req, res, next) => {
         enderecoDomicilio: agendamento.enderecoDomicilio,
         respostasPreTriagem: agendamento.respostasPreTriagem || [],
         sinalPix: agendamento.sinalPix || null,
+        avaliacaoEnviada: Boolean(agendamento.avaliacaoEnviada),
         clienteNome: cli?.nome || 'Cliente',
         profissional: {
           nomeFantasia: pro.nomeFantasia,
@@ -686,6 +695,214 @@ publicRouter.post('/webhooks/infinitepay', async (req, res, next) => {
     });
 
     res.status(200).json({ received: true, confirmed: result.confirmed });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Avaliação pós-atendimento (1 a 5 estrelas)
+publicRouter.post('/agendamentos/:token/avaliar', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      nota: z.coerce.number().int().min(1).max(5),
+      comentario: z.string().trim().max(300).optional().default('')
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Escolha uma nota de 1 a 5 estrelas.' });
+      return;
+    }
+
+    const agendamento = await AgendamentoModel.findOne({ tokenConfirmacao: req.params.token });
+    if (!agendamento) {
+      res.status(404).json({ error: 'BOOKING_NOT_FOUND', message: 'Agendamento não encontrado.' });
+      return;
+    }
+
+    if (agendamento.status !== 'concluido') {
+      res.status(400).json({
+        error: 'INVALID_STATUS',
+        message: 'A avaliação só pode ser enviada após a conclusão do atendimento.'
+      });
+      return;
+    }
+
+    const already = await AvaliacaoModel.exists({ agendamentoId: agendamento._id });
+    if (already || agendamento.avaliacaoEnviada) {
+      res.status(409).json({
+        error: 'ALREADY_RATED',
+        message: 'Você já avaliou este atendimento. Obrigada!'
+      });
+      return;
+    }
+
+    const cli = await ClienteModel.findById(agendamento.clienteId).select('nome').lean();
+
+    const avaliacao = await AvaliacaoModel.create({
+      agendamentoId: agendamento._id,
+      profissionalId: agendamento.profissionalId,
+      clienteNome: cli?.nome || 'Cliente',
+      servicoNome: agendamento.servicoSnapshot.nome,
+      nota: parsed.data.nota,
+      comentario: parsed.data.comentario
+    });
+
+    agendamento.avaliacaoEnviada = true;
+    await agendamento.save();
+
+    const stats = await AvaliacaoModel.aggregate<{ avgNota: number; total: number }>([
+      { $match: { profissionalId: agendamento.profissionalId } },
+      { $group: { _id: null, avgNota: { $avg: '$nota' }, total: { $sum: 1 } } }
+    ]);
+
+    if (stats[0]) {
+      await ProfissionalModel.updateOne(
+        { _id: agendamento.profissionalId },
+        {
+          $set: {
+            notaMedia: Math.round(stats[0].avgNota * 10) / 10,
+            totalAvaliacoes: stats[0].total
+          }
+        }
+      );
+    }
+
+    res.status(201).json({
+      avaliacao,
+      message: 'Obrigada pela sua avaliação!'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Reagendamento em 1 clique pela cliente (pelo link /agendamento/:token)
+publicRouter.patch('/agendamentos/:token/reagendar', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.'),
+      hora: z.string().regex(/^\d{2}:\d{2}$/, 'Horário inválido.')
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', message: 'Escolha uma data e horário válidos.' });
+      return;
+    }
+
+    const agendamento = await AgendamentoModel.findOne({ tokenConfirmacao: req.params.token });
+    if (!agendamento) {
+      res.status(404).json({ error: 'BOOKING_NOT_FOUND', message: 'Agendamento não encontrado.' });
+      return;
+    }
+
+    if (!['pendente', 'confirmado'].includes(agendamento.status)) {
+      res.status(400).json({
+        error: 'INVALID_STATUS',
+        message: 'Este agendamento não pode mais ser reagendado.'
+      });
+      return;
+    }
+
+    const profissional = await ProfissionalModel.findById(agendamento.profissionalId).lean();
+    if (!profissional) {
+      res.status(404).json({ error: 'PROFILE_NOT_FOUND', message: 'Profissional não encontrada.' });
+      return;
+    }
+
+    const limiteHoras = profissional.configAgenda?.limiteCancelamentoHoras ?? 6;
+    const msRestantes = agendamento.dataHora.getTime() - Date.now();
+    if (agendamento.status === 'confirmado' && msRestantes < limiteHoras * 60 * 60 * 1000) {
+      res.status(400).json({
+        error: 'RESCHEDULE_WINDOW_EXCEEDED',
+        message: `Reagendamentos pelo link só são permitidos até ${limiteHoras}h antes do horário. Avise a profissional no WhatsApp.`
+      });
+      return;
+    }
+
+    const dataHora = parseBelemDateTime(parsed.data.data, parsed.data.hora);
+    const dataFim = new Date(dataHora.getTime() + agendamento.servicoSnapshot.duracaoMin * 60 * 1000);
+    const now = new Date();
+    if (dataHora <= now) {
+      res.status(400).json({ error: 'PAST_SLOT', message: 'Escolha um horário futuro.' });
+      return;
+    }
+
+    const { inicio, fim } = getBelemDayBounds(parsed.data.data);
+    const [conflitoAgendamento, conflitoBloqueio] = await Promise.all([
+      AgendamentoModel.exists({
+        _id: { $ne: agendamento._id },
+        profissionalId: profissional._id,
+        status: { $in: ['pendente', 'confirmado'] },
+        dataHora: { $lt: dataFim },
+        dataFim: { $gt: dataHora }
+      }),
+      BloqueioAgendaModel.exists({
+        profissionalId: profissional._id,
+        inicio: { $lt: dataFim },
+        fim: { $gt: dataHora }
+      })
+    ]);
+
+    const dayOfWeek = getBelemDayOfWeek(parsed.data.data);
+    const [outrosDia, bloqueiosDia] = await Promise.all([
+      AgendamentoModel.find({
+        _id: { $ne: agendamento._id },
+        profissionalId: profissional._id,
+        status: { $in: ['pendente', 'confirmado'] },
+        dataHora: { $gte: inicio, $lte: fim }
+      })
+        .select('dataHora dataFim')
+        .lean(),
+      BloqueioAgendaModel.find({
+        profissionalId: profissional._id,
+        inicio: { $lte: fim },
+        fim: { $gte: inicio }
+      })
+        .select('inicio fim')
+        .lean()
+    ]);
+
+    const occupiedIntervals = [
+      ...outrosDia.map((b) => ({ inicio: b.dataHora, fim: b.dataFim })),
+      ...bloqueiosDia.map((b) => ({ inicio: b.inicio, fim: b.fim }))
+    ];
+
+    const slotsLivres = calculateAvailableSlots({
+      dateYMD: parsed.data.data,
+      horarioDia: profissional.horariosFuncionamento?.[dayOfWeek],
+      duracaoMin: agendamento.servicoSnapshot.duracaoMin,
+      bufferMin: profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0,
+      occupiedIntervals,
+      now
+    });
+
+    if (!slotsLivres.some((s) => s.hora === parsed.data.hora) || conflitoAgendamento || conflitoBloqueio) {
+      res.status(409).json({
+        error: 'SLOT_CONFLICT',
+        message: 'Esse novo horário não está disponível. Escolha outro horário livre.'
+      });
+      return;
+    }
+
+    agendamento.dataHora = dataHora;
+    agendamento.dataFim = dataFim;
+    agendamento.lembretesEnviados.lembrete2h = undefined;
+    agendamento.lembretesEnviados.lembrete24h = undefined;
+    await agendamento.save();
+
+    const dataFormatada = formatBelemDateTimePtBR(dataHora);
+    await sendPushToPro(profissional._id, {
+      title: 'Horário reagendado pela cliente',
+      body: `${agendamento.servicoSnapshot.nome} foi movido para ${dataFormatada}.`,
+      url: '/painel',
+      tag: `reschedule-${agendamento.id}`
+    });
+
+    res.json({
+      dataHora: agendamento.dataHora,
+      dataFim: agendamento.dataFim,
+      message: `Horário reagendado com sucesso para ${dataFormatada}!`
+    });
   } catch (err) {
     next(err);
   }

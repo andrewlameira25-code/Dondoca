@@ -42,6 +42,10 @@ export function SalesPageBuilder() {
   const [error, setError] = useState('');
 
   const [pro, setPro] = useState<Profissional | null>(null);
+  const [nome, setNome] = useState('');
+  const [nomeFantasia, setNomeFantasia] = useState('');
+  const [bairro, setBairro] = useState('');
+  const [slug, setSlug] = useState('');
   const [fotoUrl, setFotoUrl] = useState('');
   const [capaUrl, setCapaUrl] = useState('');
   const [bio, setBio] = useState('');
@@ -58,6 +62,10 @@ export function SalesPageBuilder() {
     fetchMyProfile()
       .then(({ profissional }) => {
         setPro(profissional);
+        setNome(profissional.nome || '');
+        setNomeFantasia(profissional.nomeFantasia || '');
+        setBairro(profissional.bairro || '');
+        setSlug(profissional.slug || '');
         setFotoUrl(profissional.fotoUrl || '');
         setCapaUrl(profissional.capaUrl || '');
         setBio(profissional.bio || '');
@@ -181,15 +189,23 @@ export function SalesPageBuilder() {
     setError('');
     setSavedToast(false);
     try {
-      const { profissional } = await updateMyProfile({
+      const payload: Partial<Profissional> = {
+        nome: nome.trim() || undefined,
+        nomeFantasia: nomeFantasia.trim() || undefined,
+        bairro: bairro.trim() || undefined,
         fotoUrl,
         capaUrl,
         bio,
         temaCor,
         portfolio,
         paginaConfig: config
-      });
+      };
+      if (pro && slug.trim() && slug.trim() !== pro.slug) {
+        payload.slug = slug.trim();
+      }
+      const { profissional } = await updateMyProfile(payload);
       setPro(profissional);
+      setSlug(profissional.slug);
       setSavedToast(true);
       setTimeout(() => setSavedToast(false), 2600);
     } catch (err) {
@@ -278,6 +294,74 @@ export function SalesPageBuilder() {
         {/* ABA 1: PERFIL & VISUAL */}
         {tab === 'visual' && (
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            {/* Nome do Espaço, Seu Nome, Bairro e Link */}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <p className="text-xs font-bold text-slate-800">Identidade e Link da Página</p>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                  Nome do Espaço / Negócio (ex: Ana Unhas)
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={nomeFantasia}
+                  onChange={(e) => setNomeFantasia(e.target.value)}
+                  placeholder="Ex: Studio Ana Unhas"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Seu nome
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    placeholder="Seu nome"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Bairro
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={bairro}
+                    onChange={(e) => setBairro(e.target.value)}
+                    placeholder="Seu bairro"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                  Link da sua página (links antigos redirecionam sozinhos)
+                </label>
+                <div className="flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs">
+                  <span className="text-slate-400">/m/</span>
+                  <input
+                    type="text"
+                    maxLength={48}
+                    value={slug}
+                    onChange={(e) =>
+                      setSlug(
+                        e.target.value
+                          .toLowerCase()
+                          .replace(/[^a-z0-9-]+/g, '-')
+                          .replace(/^-+/, '')
+                      )
+                    }
+                    className="w-full bg-transparent font-semibold text-slate-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Foto de perfil + Capa */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-center">

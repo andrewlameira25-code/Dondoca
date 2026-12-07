@@ -157,15 +157,15 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
     const data = parsed.data;
 
     if (data.slug && slugify(data.slug) !== profissional.slug) {
-      if (profissional.slugTravado) {
+      const newSlug = slugify(data.slug);
+      if (newSlug.length < 3) {
         res.status(400).json({
-          error: 'SLUG_LOCKED',
-          message: 'Seu link já foi travado para proteger materiais impressos.'
+          error: 'INVALID_SLUG',
+          message: 'O link precisa ter pelo menos 3 caracteres.'
         });
         return;
       }
 
-      const newSlug = slugify(data.slug);
       const slugInUse = await ProfissionalModel.exists({
         _id: { $ne: profissional._id },
         $or: [{ slug: newSlug }, { slugsAnteriores: newSlug }]
@@ -174,16 +174,17 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
       if (slugInUse) {
         res.status(409).json({
           error: 'SLUG_TAKEN',
-          message: 'Esse link já está em uso por outra manicure. Escolha outro.'
+          message: 'Esse link já está em uso por outra profissional. Escolha outro.'
         });
         return;
       }
 
-      profissional.slugsAnteriores.push(profissional.slug);
+      if (!profissional.slugsAnteriores.includes(profissional.slug)) {
+        profissional.slugsAnteriores.push(profissional.slug);
+      }
+      // Remove o novo slug de slugsAnteriores caso a profissional volte para um link anterior dela
+      profissional.slugsAnteriores = profissional.slugsAnteriores.filter((s) => s !== newSlug);
       profissional.slug = newSlug;
-      profissional.slugTravado = true;
-    } else if (data.travarSlug) {
-      profissional.slugTravado = true;
     }
 
     if (data.nome !== undefined) profissional.nome = data.nome;

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { getDefaultHorarios, ProfissionalModel } from '../models/Profissional';
+import { requestOtpReset, verifyAndConsumeOtp } from '../services/otp.service';
 import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
 export const authRouter = Router();
@@ -154,6 +155,98 @@ authRouter.post('/login', async (req, res, next) => {
     res.json({
       token,
       profissional: profileObj
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Reset de senha da empreendedora em 2 etapas (OTP 6 dígitos via WhatsApp)
+authRouter.post('/forgot-password/request', async (req, res, next) => {
+  try {
+    const rawWa = typeof req.body?.whatsapp === 'string' ? req.body.whatsapp : '';
+    const whatsapp = normalizeWhatsappBR(rawWa);
+    if (whatsapp.length < 12) {
+      res.status(400).json({ error: 'INVALID_WHATSAPP', message: 'Informe seu WhatsApp com DDD.' });
+      return;
+    }
+
+    const pro = await ProfissionalModel.findOne({ whatsapp }).select('_id nome nomeFantasia').lean();
+    if (!pro) {
+      res.status(404).json({
+        error: 'NOT_FOUND',
+        message: 'Nenhuma conta encontrada com este WhatsApp.'
+      });
+      return;
+    }
+
+    const result = await requestOtpReset({
+      targetType: 'pro',
+      whatsapp,
+      nome: pro.nome || pro.nomeFantasia,
+      preferredProId: String(pro._id)
+    });
+
+    if (!result.sent) {
+      if (result.cooldownSeconds) {
+        res.status(429).json({
+          error: 'COOLDOWN',
+          message: `Aguarde ${result.cooldownSeconds}s antes de pedir outro código.`
+        });
+        return;
+      }
+      res.status(503).json({ error: 'WHATSAPP_UNAVAILABLE', message: result.error });
+      return;
+    }
+
+    res.json({
+      sent: true,
+      message: 'Enviamos um código de 6 dígitos no seu WhatsApp! Ele vale por 10 minutos.'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/forgot-password/confirm', async (req, res, next) => {
+  try {
+    const schema = z.object({
+      whatsapp: z.string().trim().min(10),
+      codigo: z.string().trim().regex(/^\d{6}$/, 'Informe o código de 6 dígitos.'),
+      novaSenha: z.string().min(6, 'A nova senha deve ter pelo menos 6 caracteres.').max(72)
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'VALIDATION_ERROR',
+        message: 'Verifique o código de 6 dígitos e a nova senha (mínimo 6 caracteres).'
+      });
+      return;
+    }
+
+    const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
+    const pro = await ProfissionalModel.findOne({ whatsapp });
+    if (!pro) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Conta não encontrada.' });
+      return;
+    }
+
+    const otpCheck = await verifyAndConsumeOtp({
+      targetType: 'pro',
+      whatsapp,
+      codigo: parsed.data.codigo
+    });
+    if (!otpCheck.ok) {
+      res.status(400).json({ error: 'INVALID_OTP', message: otpCheck.error });
+      return;
+    }
+
+    pro.senhaHash = await bcrypt.hash(parsed.data.novaSenha, 10);
+    await pro.save();
+
+    res.json({
+      reset: true,
+      message: 'Senha alterada com sucesso! Agora você já pode entrar.'
     });
   } catch (err) {
     next(err);

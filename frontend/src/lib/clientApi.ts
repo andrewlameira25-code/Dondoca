@@ -133,3 +133,24 @@ export async function fetchClientBookings(): Promise<{
 export async function fetchClientStores(): Promise<{ lojas: ClientStoreItem[] }> {
   return clientRequest('/client/lojas', { method: 'GET' }, true);
 }
+
+
+export async function requestClientPinReset(
+  whatsapp: string
+): Promise<{ sent: boolean; message: string }> {
+  return clientRequest('/client/auth/forgot-pin/request', {
+    method: 'POST',
+    body: JSON.stringify({ whatsapp })
+  });
+}
+
+export async function confirmClientPinReset(payload: {
+  whatsapp: string;
+  codigo: string;
+  novoPin: string;
+}): Promise<{ reset: boolean; message: string }> {
+  return clientRequest('/client/auth/forgot-pin/confirm', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}

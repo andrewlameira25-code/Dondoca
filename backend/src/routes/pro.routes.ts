@@ -124,7 +124,12 @@ const updateProfileSchema = z.object({
 
 proRouter.get('/me', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const profissional = await ProfissionalModel.findById(req.tenantId);
+    const isLite = req.query.lite === '1' || req.query.lite === 'true';
+    const query = ProfissionalModel.findById(req.tenantId);
+    if (isLite) {
+      query.select('-portfolio -capaUrl');
+    }
+    const profissional = await query.lean();
     if (!profissional) {
       res.status(404).json({ error: 'NOT_FOUND', message: 'Profissional não encontrada.' });
       return;

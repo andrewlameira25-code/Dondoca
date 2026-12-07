@@ -90,3 +90,4 @@
   - Programa **Indique e Ganhe (`/cadastro?ref=slug`)** gravando `indicadoPor` permanentemente no MongoDB e creditando bônus de dias automaticamente após a 1ª assinatura paga na InfinitePay (mesmo após os 14 dias de trial).
   - **Card Pronto de Avaliação 5★ para Status/Stories** (Canvas 1080×1920) no `/painel`.
   - **Super Painel `/admin` (5 abas sem mexer no código):** Dashboard Executivo + Saúde ao vivo (Worker/VAPID/InfinitePay), gestão de Empreendedoras (+30d cortesia, excluir conta de teste), Extrato InfinitePay com revalidação, Configurações Globais (`SystemConfig`: preço, dias trial, bônus indicação, suporte, aviso global broadcast) e Push em massa.
+- [x] **Otimização de Performance no Login e Painel:** payload leve (`?lite=1` sem fotos base64 no login e no boot do `/painel`), carregamento paralelo sem cascata, troca de data sem recarregar perfil/clientes e warm-up silencioso do Render ao abrir `/entrar`.

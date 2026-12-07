@@ -90,8 +90,12 @@ export async function loginPro(payload: {
   return request('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function fetchMyProfile(): Promise<{ profissional: Profissional }> {
-  return request('/pro/me', { method: 'GET' }, true);
+export function warmupApi(): void {
+  fetch(`${API_URL}/health`, { method: 'GET' }).catch(() => undefined);
+}
+
+export async function fetchMyProfile(lite = false): Promise<{ profissional: Profissional }> {
+  return request(lite ? '/pro/me?lite=1' : '/pro/me', { method: 'GET' }, true);
 }
 
 export async function updateMyProfile(

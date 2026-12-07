@@ -189,7 +189,8 @@ authRouter.post('/login', async (req, res, next) => {
     }
 
     const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
-    const profissional = await ProfissionalModel.findOne({ whatsapp }).select('+senhaHash');
+    const profissional = await ProfissionalModel.findOne({ whatsapp })
+      .select('+senhaHash -portfolio -capaUrl');
 
     if (!profissional) {
       res.status(401).json({

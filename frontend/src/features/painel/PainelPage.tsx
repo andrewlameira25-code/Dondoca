@@ -19,7 +19,7 @@ import {
   Users,
   Wallet
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   addClienteNota,
@@ -211,23 +211,43 @@ export function PainelPage() {
     setBloqueios(res.bloqueios);
   }, []);
 
+  // Boot inicial em paralelo (payload lite) — libera o painel sem esperar dados secundários
   useEffect(() => {
     if (!getToken()) {
       navigate('/entrar');
       return;
     }
 
-    fetchMyProfile()
-      .then(async ({ profissional }) => {
+    let active = true;
+    Promise.all([fetchMyProfile(true), loadDayData(hojeYMD)])
+      .then(([{ profissional }]) => {
+        if (!active) return;
         setPro(profissional);
-        await Promise.all([loadDayData(selectedDate), loadClientes(), loadBloqueios()]);
+        // Carrega clientes e bloqueios em background sem travar o Skeleton
+        void Promise.all([loadClientes(), loadBloqueios()]).catch(() => undefined);
       })
       .catch(() => {
+        if (!active) return;
         clearToken();
         navigate('/entrar');
       })
-      .finally(() => setLoading(false));
-  }, [navigate, selectedDate, loadDayData, loadClientes, loadBloqueios]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate, hojeYMD, loadDayData, loadClientes, loadBloqueios]);
+
+  const prevDateRef = useRef(hojeYMD);
+
+  // Recarrega apenas fila + caixa ao trocar a data (Ontem / Hoje / Amanhã)
+  useEffect(() => {
+    if (!pro || selectedDate === prevDateRef.current) return;
+    prevDateRef.current = selectedDate;
+    void loadDayData(selectedDate).catch(() => undefined);
+  }, [pro, selectedDate, loadDayData]);
 
   async function handleStatusChange(
     id: string,

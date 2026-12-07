@@ -1,5 +1,5 @@
 import { Briefcase, CalendarCheck2, Headphones, X } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CATEGORIAS_LISTA, CategoriaProfissional } from '../data/categorias';
 import '../features/landing/landing.css';
@@ -10,7 +10,8 @@ import {
   loginPro,
   registerPro,
   requestProPasswordReset,
-  setToken
+  setToken,
+  warmupApi
 } from '../lib/api';
 import {
   confirmClientPinReset,
@@ -49,7 +50,22 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [senha, setSenha] = useState('');
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const [error, setError] = useState('');
+
+  // Acorda o servidor Render silenciosamente enquanto a usuária digita o telefone
+  useEffect(() => {
+    warmupApi();
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowNotice(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowNotice(true), 3500);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   // Login unificado (reconhecimento automático pelo telefone)
   const [identified, setIdentified] = useState<{ isPro: boolean; isClient: boolean } | null>(null);
@@ -367,6 +383,12 @@ export function AuthPage({ mode }: AuthPageProps) {
                     ? 'Entrar em Meus Horários'
                     : 'Entrar no meu Painel'}
           </button>
+
+          {slowNotice && (
+            <p className="text-center text-[11px] font-medium text-[#635652]">
+              Conectando ao servidor, aguarde alguns segundos...
+            </p>
+          )}
 
           {/* Recuperação em 2 etapas pelo WhatsApp (para Empreendedora ou Cliente) */}
           {!isRegister && selectedRole && resetStep === 'none' && (

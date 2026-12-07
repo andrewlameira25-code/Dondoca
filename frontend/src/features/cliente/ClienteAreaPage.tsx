@@ -31,6 +31,7 @@ import {
 } from '../../lib/clientApi';
 import { GuidedTour, TourStep } from '../../components/GuidedTour';
 import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
+import { PwaInstallBanner } from '../../components/PwaInstallBanner';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import '../landing/landing.css';
 
@@ -469,6 +470,7 @@ export function ClienteAreaPage() {
         <div data-tour="cliente-notif">
           <NotificationPromptBanner role="client" />
         </div>
+        <PwaInstallBanner audience="client" />
 
         {/* Abas */}
         <div data-tour="cliente-abas" className="grid grid-cols-3 gap-2">

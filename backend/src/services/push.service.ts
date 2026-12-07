@@ -36,7 +36,8 @@ export async function savePushSubscription(params: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   userAgent?: string;
-}): Promise<void> {
+}): Promise<{ isNew: boolean }> {
+  const existed = Boolean(await PushSubscriptionModel.exists({ endpoint: params.endpoint }));
   await PushSubscriptionModel.findOneAndUpdate(
     { endpoint: params.endpoint },
     {
@@ -50,6 +51,28 @@ export async function savePushSubscription(params: {
     },
     { upsert: true, new: true }
   );
+  return { isNew: !existed };
+}
+
+export async function sendPushToEndpoint(
+  endpoint: string,
+  keys: { p256dh: string; auth: string },
+  payload: PushPayload
+): Promise<void> {
+  if (!ensureVapid()) return;
+  try {
+    await webpush.sendNotification(
+      { endpoint, keys },
+      JSON.stringify({
+        title: payload.title,
+        body: payload.body,
+        url: payload.url || '/',
+        tag: payload.tag || 'dondocca-install'
+      })
+    );
+  } catch {
+    // silencioso
+  }
 }
 
 async function dispatchToSubscriptions(

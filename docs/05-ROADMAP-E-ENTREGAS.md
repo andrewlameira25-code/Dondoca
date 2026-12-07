@@ -82,3 +82,4 @@
   8. Relatório financeiro **Hoje | 7 dias | Mês** com ticket médio e serviço campeão no Painel.
   9. Reagendamento em 1 clique tanto pela cliente (`/agendamento/:token`) quanto pela profissional (`/painel`).
 - [x] **Página de Vendas Raiz (`/`) atualizada pós-pacote Beta** destacando PWA instalável, QR Code Pix EMV com valor automático, Avaliações 1–5★, Relatório Hoje/7d/Mês, Reagendamento 1 clique, Tour Guiado, Reset 2FA no WhatsApp e assinatura R$ 10/mês (Pix ou Cartão).
+- [x] **Instalação PWA automatizada + Push de convite:** ícones PNG oficiais (`192x192` e `512x512`), `PwaInstallBanner` com captura de `beforeinstallprompt` em 1 toque (Android) + guia iOS Safari em `/painel`, `/cliente` e `/agendamento/:token`, e Push automático na 1ª inscrição de aparelho novo convidando a instalar o App.

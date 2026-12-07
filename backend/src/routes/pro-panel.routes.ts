@@ -14,7 +14,7 @@ import {
   isInfinitePayConfigured
 } from '../services/infinitepay.service';
 import { getBelemDayBounds, parseBelemDateTime } from '../services/slots.service';
-import { savePushSubscription, sendPushToClient } from '../services/push.service';
+import { savePushSubscription, sendPushToClient, sendPushToEndpoint } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
 
 export const proPanelRouter = Router();
@@ -532,13 +532,23 @@ proPanelRouter.post('/push/subscribe', async (req: AuthenticatedRequest, res, ne
       return;
     }
 
-    await savePushSubscription({
+    const { isNew } = await savePushSubscription({
       ownerType: 'pro',
       profissionalId: req.tenantId,
       endpoint: parsed.data.endpoint,
       keys: parsed.data.keys,
       userAgent: req.headers['user-agent']
     });
+
+    const isStandalone = Boolean(req.body?.standalone);
+    if (isNew && !isStandalone) {
+      void sendPushToEndpoint(parsed.data.endpoint, parsed.data.keys, {
+        title: 'Instale o App Dondocca na sua tela!',
+        body: 'Toque aqui para adicionar o ícone na tela inicial e abrir sua agenda em 1 toque.',
+        url: '/painel?instalar=1',
+        tag: 'dondocca-pwa-install-pro'
+      });
+    }
 
     res.status(201).json({ subscribed: true });
   } catch (err) {

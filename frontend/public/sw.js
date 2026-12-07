@@ -8,6 +8,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Listener fetch mínimo para atender 100% ao critério de instalabilidade PWA no Chrome/Android
+self.addEventListener('fetch', () => {});
+
 self.addEventListener('push', (event) => {
   let payload = {
     title: 'Dondocca',

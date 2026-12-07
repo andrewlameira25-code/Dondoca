@@ -33,14 +33,19 @@ export function getNotificationPermission(): NotificationPermission | 'unsupport
   return Notification.permission;
 }
 
+export function isStandalonePwa(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+  );
+}
+
 export function isIosSafariNotStandalone(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent || '';
   const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isStandalone =
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
-  return isIos && !isStandalone;
+  return isIos && !isStandalonePwa();
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -85,7 +90,10 @@ export async function syncExistingPushSubscription(role: PushRole): Promise<bool
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ subscription: subscription.toJSON() })
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        standalone: isStandalonePwa()
+      })
     });
 
     return res.ok;
@@ -160,7 +168,10 @@ export async function enableWebPush(role: PushRole): Promise<{
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`
       },
-      body: JSON.stringify({ subscription: subscription.toJSON() })
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        standalone: isStandalonePwa()
+      })
     });
 
     if (!saveRes.ok) {

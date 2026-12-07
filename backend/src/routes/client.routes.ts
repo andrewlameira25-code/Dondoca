@@ -9,7 +9,7 @@ import { AgendamentoModel } from '../models/Agendamento';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
 import { requestOtpReset, verifyAndConsumeOtp } from '../services/otp.service';
-import { savePushSubscription } from '../services/push.service';
+import { savePushSubscription, sendPushToEndpoint } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
 
 export const clientRouter = Router();
@@ -321,13 +321,23 @@ clientRouter.post(
         return;
       }
 
-      await savePushSubscription({
+      const { isNew } = await savePushSubscription({
         ownerType: 'client',
         clientWhatsapp: req.clientWhatsapp,
         endpoint: parsed.data.endpoint,
         keys: parsed.data.keys,
         userAgent: req.headers['user-agent']
       });
+
+      const isStandalone = Boolean(req.body?.standalone);
+      if (isNew && !isStandalone) {
+        void sendPushToEndpoint(parsed.data.endpoint, parsed.data.keys, {
+          title: 'Instale o App Dondocca no seu celular!',
+          body: 'Toque aqui para adicionar o atalho na tela inicial e ver seus horários em 1 toque.',
+          url: '/cliente?instalar=1',
+          tag: 'dondocca-pwa-install-client'
+        });
+      }
 
       res.status(201).json({ subscribed: true });
     } catch (err) {

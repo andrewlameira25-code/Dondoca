@@ -35,3 +35,11 @@ Na pasta `backend/`:
 npx web-push generate-vapid-keys
 ```
 Cole `Public Key` em `VAPID_PUBLIC_KEY`, `Private Key` em `VAPID_PRIVATE_KEY` e `mailto:suporte@dondocca.com.br` em `VAPID_SUBJECT` no Render.
+
+
+## 6. Push Automático de Instalação do PWA + Banner 1 Toque
+- Na primeira inscrição Push de um novo aparelho (`isNew === true`) que ainda não esteja em modo instalado (`standalone === false`), o backend dispara 1 notificação Push de boas-vindas convidando a instalar o App Dondocca:
+  - Empreendedora: abre `/painel?instalar=1`
+  - Cliente: abre `/cliente?instalar=1`
+- No frontend, `PwaInstallBanner.tsx` captura globalmente `beforeinstallprompt` (Android) para instalação em **1 toque** e exibe guia visual para Safari iOS, desaparecendo automaticamente quando aberto como PWA instalado (`display-mode: standalone`).
+- Ícones PNG `icon-192.png` e `icon-512.png` servidos em `frontend/public/` + listener `fetch` no `sw.js` garantindo 100% de compatibilidade com os critérios de instalabilidade do Chrome.

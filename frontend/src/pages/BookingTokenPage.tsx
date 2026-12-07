@@ -15,6 +15,7 @@ import QRCode from 'qrcode';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { NotificationPromptBanner } from '../components/NotificationPromptBanner';
+import { PwaInstallBanner } from '../components/PwaInstallBanner';
 import '../features/landing/landing.css';
 import {
   ApiError,
@@ -220,6 +221,7 @@ export function BookingTokenPage() {
     <main className="dondoca-landing min-h-screen px-4 py-8">
       <div className="mx-auto max-w-md space-y-4">
         {hasClientSession && <NotificationPromptBanner role="client" compact />}
+        <PwaInstallBanner audience="client" compact />
 
         <div className="dondoca-card-editorial space-y-4 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">

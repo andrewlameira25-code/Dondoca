@@ -44,6 +44,7 @@ import {
 import { Profissional } from '../../types/profile';
 import { GuidedTour, TourStep } from '../../components/GuidedTour';
 import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
+import { PwaInstallBanner } from '../../components/PwaInstallBanner';
 import { getSupportWhatsappUrl } from '../../lib/support';
 import '../landing/landing.css';
 import { AssinaturaBanner } from './AssinaturaBanner';
@@ -396,6 +397,7 @@ export function PainelPage() {
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6">
         <NotificationPromptBanner role="pro" />
+        <PwaInstallBanner audience="pro" />
         <AssinaturaBanner
           onStatusUpdated={() => {
             fetchMyProfile()

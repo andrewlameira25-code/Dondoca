@@ -12,6 +12,7 @@ export interface ICliente extends Document {
   notas: INotaCliente[];
   faltas: number;
   ultimaVisita?: Date;
+  ultimoResgateEnviadoEm?: Date;
   totalGasto: number;
   consentimentoLGPD: {
     aceito: boolean;
@@ -43,6 +44,7 @@ const ClienteSchema = new Schema<ICliente>(
     },
     faltas: { type: Number, default: 0, min: 0 },
     ultimaVisita: { type: Date },
+    ultimoResgateEnviadoEm: { type: Date },
     totalGasto: { type: Number, default: 0, min: 0 },
     consentimentoLGPD: {
       aceito: { type: Boolean, required: true },

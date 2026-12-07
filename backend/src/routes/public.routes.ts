@@ -647,10 +647,25 @@ publicRouter.post('/agendamentos/:token/cancelar', async (req, res, next) => {
     agendamento.motivoCancelamento = 'cancelado_pelo_cliente';
     await agendamento.save();
 
+    const hojeYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
+    const agendamentoYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(
+      agendamento.dataHora
+    );
+    const isSameDay = hojeYMD === agendamentoYMD;
+    const horaCancelada = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Belem',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(agendamento.dataHora);
+
     await sendPushToPro(agendamento.profissionalId, {
-      title: 'Horário cancelado pela cliente',
-      body: `${agendamento.servicoSnapshot.nome} de ${formatBelemDateTimePtBR(agendamento.dataHora)} voltou a ficar livre na agenda.`,
-      url: '/painel',
+      title: isSameDay
+        ? `⚡ Vaga relâmpago hoje às ${horaCancelada}!`
+        : 'Horário cancelado pela cliente',
+      body: isSameDay
+        ? `${agendamento.servicoSnapshot.nome} das ${horaCancelada} ficou livre hoje. Toque para divulgar nos Status do WhatsApp!`
+        : `${agendamento.servicoSnapshot.nome} de ${formatBelemDateTimePtBR(agendamento.dataHora)} voltou a ficar livre na agenda.`,
+      url: isSameDay ? '/painel/divulgar' : '/painel',
       tag: `cancel-${agendamento.id}`
     });
 
@@ -766,6 +781,16 @@ publicRouter.post('/agendamentos/:token/avaliar', async (req, res, next) => {
         }
       );
     }
+
+    const trechoComentario = parsed.data.comentario
+      ? ` — "${parsed.data.comentario.slice(0, 80)}"`
+      : '';
+    await sendPushToPro(agendamento.profissionalId, {
+      title: `⭐ Nova avaliação: ${parsed.data.nota} estrela${parsed.data.nota > 1 ? 's' : ''}!`,
+      body: `${cli?.nome || 'Uma cliente'} avaliou ${agendamento.servicoSnapshot.nome}${trechoComentario}`,
+      url: '/painel',
+      tag: `review-${agendamento.id}`
+    });
 
     res.status(201).json({
       avaliacao,

@@ -4,7 +4,7 @@ import { AgendamentoModel } from '../models/Agendamento';
 import { ClienteModel } from '../models/Cliente';
 import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
-import { formatBelemDateTimePtBR } from '../services/slots.service';
+import { formatBelemDateTimePtBR, getBelemDayBounds } from '../services/slots.service';
 import { sendPushToClient, sendPushToPro } from '../services/push.service';
 import { evaluateTrialMilestone } from '../services/trial.service';
 import { sendAndLogWhatsApp } from '../services/whatsapp.service';
@@ -14,6 +14,10 @@ let isRunningReminders = false;
 let isRunningTrial = false;
 let isRunningReviews = false;
 let isRunningRenewal = false;
+let isRunningUrgent = false;
+let isRunningMorning = false;
+let isRunningEvening = false;
+let isRunningWinback = false;
 
 export async function runExpirationJob(now = new Date()): Promise<number> {
   if (isRunningExpiration) return 0;
@@ -340,16 +344,270 @@ export async function runRenewalReminderJob(now = new Date()): Promise<number> {
   }
 }
 
+/**
+ * Gatilhos rápidos (cron 2 min):
+ * 1) Último chamado 30 min antes de expirar confirmação (Cliente)
+ * 2) Próxima cliente chega em 15 minutos (Empreendedora)
+ */
+export async function runUrgentAlertsJob(now = new Date()): Promise<{
+  sent30m: number;
+  sent15mPro: number;
+}> {
+  if (isRunningUrgent) return { sent30m: 0, sent15mPro: 0 };
+  isRunningUrgent = true;
+
+  try {
+    let sent30m = 0;
+    let sent15mPro = 0;
+
+    // 1. Último chamado 30 min antes de expirar (Cliente)
+    const expMin = new Date(now.getTime() + 5 * 60 * 1000);
+    const expMax = new Date(now.getTime() + 32 * 60 * 1000);
+    const expiringSoon = await AgendamentoModel.find({
+      status: 'pendente',
+      expiraConfirmacaoEm: { $gte: expMin, $lte: expMax },
+      'lembretesEnviados.ultimoChamado30m': null
+    })
+      .select('_id')
+      .limit(40)
+      .lean();
+
+    for (const c of expiringSoon) {
+      const locked = await AgendamentoModel.findOneAndUpdate(
+        { _id: c._id, status: 'pendente', 'lembretesEnviados.ultimoChamado30m': null },
+        { $set: { 'lembretesEnviados.ultimoChamado30m': now } },
+        { new: true }
+      );
+      if (!locked) continue;
+
+      const [pro, cli] = await Promise.all([
+        ProfissionalModel.findById(locked.profissionalId).select('nomeFantasia').lean(),
+        ClienteModel.findById(locked.clienteId).select('whatsapp').lean()
+      ]);
+
+      if (pro && cli?.whatsapp) {
+        const dataFormatada = formatBelemDateTimePtBR(locked.dataHora);
+        await sendPushToClient(cli.whatsapp, {
+          title: '⏰ Faltam 30 min para confirmar seu horário!',
+          body: `Confirme ${locked.servicoSnapshot.nome} (${dataFormatada}) com ${pro.nomeFantasia} antes que a vaga volte a ficar livre.`,
+          url: `/agendamento/${locked.tokenConfirmacao}`,
+          tag: `exp30m-${locked.id}`
+        });
+        sent30m += 1;
+      }
+    }
+
+    // 2. Próxima cliente em 15 minutos (Empreendedora)
+    const min15 = new Date(now.getTime() + 5 * 60 * 1000);
+    const max15 = new Date(now.getTime() + 17 * 60 * 1000);
+    const comingUp = await AgendamentoModel.find({
+      status: 'confirmado',
+      dataHora: { $gte: min15, $lte: max15 },
+      'lembretesEnviados.avisoPro15m': null
+    })
+      .select('_id')
+      .limit(40)
+      .lean();
+
+    for (const c of comingUp) {
+      const locked = await AgendamentoModel.findOneAndUpdate(
+        { _id: c._id, status: 'confirmado', 'lembretesEnviados.avisoPro15m': null },
+        { $set: { 'lembretesEnviados.avisoPro15m': now } },
+        { new: true }
+      );
+      if (!locked) continue;
+
+      const cli = await ClienteModel.findById(locked.clienteId).select('nome').lean();
+      await sendPushToPro(locked.profissionalId, {
+        title: `⏱️ Daqui a 15 min: ${cli?.nome || 'Próxima cliente'}`,
+        body: `${locked.servicoSnapshot.nome} • R$ ${locked.servicoSnapshot.preco.toFixed(2).replace('.', ',')}`,
+        url: '/painel',
+        tag: `pro15m-${locked.id}`
+      });
+      sent15mPro += 1;
+    }
+
+    return { sent30m, sent15mPro };
+  } finally {
+    isRunningUrgent = false;
+  }
+}
+
+/**
+ * Resumo Matinal da Agenda (07:30 America/Belem — Empreendedora)
+ */
+export async function runMorningSummaryJob(now = new Date()): Promise<number> {
+  if (isRunningMorning) return 0;
+  isRunningMorning = true;
+
+  try {
+    const hojeYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(now);
+    const { inicio, fim } = getBelemDayBounds(hojeYMD);
+
+    const bookingsToday = await AgendamentoModel.find({
+      status: { $in: ['pendente', 'confirmado'] },
+      dataHora: { $gte: inicio, $lte: fim }
+    })
+      .populate('clienteId', 'nome')
+      .sort({ dataHora: 1 })
+      .lean();
+
+    const byPro = new Map<
+      string,
+      { count: number; totalPrevisto: number; firstHora: string; firstCliente: string }
+    >();
+
+    for (const b of bookingsToday) {
+      const proId = String(b.profissionalId);
+      const existing = byPro.get(proId);
+      const hora = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Belem',
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(b.dataHora);
+      const cliNome = (b.clienteId as unknown as { nome?: string } | null)?.nome || 'Cliente';
+
+      if (!existing) {
+        byPro.set(proId, {
+          count: 1,
+          totalPrevisto: b.servicoSnapshot.preco,
+          firstHora: hora,
+          firstCliente: cliNome
+        });
+      } else {
+        existing.count += 1;
+        existing.totalPrevisto += b.servicoSnapshot.preco;
+      }
+    }
+
+    let sent = 0;
+    for (const [proId, info] of byPro.entries()) {
+      const valorFmt = info.totalPrevisto.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+      });
+      await sendPushToPro(proId, {
+        title: `☀️ Bom dia! ${info.count} atendimento${info.count > 1 ? 's' : ''} hoje (${valorFmt})`,
+        body: `Primeiro horário às ${info.firstHora} com ${info.firstCliente}. Bom trabalho!`,
+        url: '/painel',
+        tag: `morning-${hojeYMD}`
+      });
+      sent += 1;
+    }
+
+    return sent;
+  } finally {
+    isRunningMorning = false;
+  }
+}
+
+/**
+ * Fechamento do Caixa do Dia (20:00 America/Belem — Empreendedora com pendências)
+ */
+export async function runEveningCashierJob(now = new Date()): Promise<number> {
+  if (isRunningEvening) return 0;
+  isRunningEvening = true;
+
+  try {
+    const hojeYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(now);
+    const { inicio, fim } = getBelemDayBounds(hojeYMD);
+
+    const openToday = await AgendamentoModel.find({
+      status: { $in: ['pendente', 'confirmado'] },
+      dataHora: { $gte: inicio, $lte: fim }
+    })
+      .select('profissionalId')
+      .lean();
+
+    const countByPro = new Map<string, number>();
+    for (const item of openToday) {
+      const proId = String(item.profissionalId);
+      countByPro.set(proId, (countByPro.get(proId) || 0) + 1);
+    }
+
+    let sent = 0;
+    for (const [proId, qtd] of countByPro.entries()) {
+      await sendPushToPro(proId, {
+        title: '💰 Feche seu Caixa do Dia!',
+        body: `Você ainda tem ${qtd} atendimento${qtd > 1 ? 's' : ''} de hoje sem marcar como Concluído. Atualize em 10 segundos.`,
+        url: '/painel',
+        tag: `cashier-${hojeYMD}`
+      });
+      sent += 1;
+    }
+
+    return sent;
+  } finally {
+    isRunningEvening = false;
+  }
+}
+
+/**
+ * Resgate Automático de Cliente Sumida (25 a 45 dias sem retorno — Cliente)
+ */
+export async function runWinbackJob(now = new Date()): Promise<number> {
+  if (isRunningWinback) return 0;
+  isRunningWinback = true;
+
+  try {
+    const minIdle = new Date(now.getTime() - 45 * 24 * 60 * 60 * 1000);
+    const maxIdle = new Date(now.getTime() - 25 * 24 * 60 * 60 * 1000);
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    const idleClients = await ClienteModel.find({
+      ultimaVisita: { $gte: minIdle, $lte: maxIdle },
+      $or: [{ ultimoResgateEnviadoEm: null }, { ultimoResgateEnviadoEm: { $lte: thirtyDaysAgo } }]
+    })
+      .limit(50);
+
+    let sent = 0;
+    for (const cli of idleClients) {
+      const hasFuture = await AgendamentoModel.exists({
+        clienteId: cli._id,
+        status: { $in: ['pendente', 'confirmado'] },
+        dataHora: { $gte: now }
+      });
+      if (hasFuture) continue;
+
+      const pro = await ProfissionalModel.findById(cli.profissionalId)
+        .select('nomeFantasia slug statusAssinatura')
+        .lean();
+      if (!pro || pro.statusAssinatura === 'suspenso') continue;
+
+      const diasSemVoltar = Math.max(
+        25,
+        Math.floor((now.getTime() - (cli.ultimaVisita?.getTime() || now.getTime())) / 86400000)
+      );
+
+      cli.ultimoResgateEnviadoEm = now;
+      await cli.save();
+
+      await sendPushToClient(cli.whatsapp, {
+        title: `✨ ${pro.nomeFantasia} está com saudades!`,
+        body: `Já faz ${diasSemVoltar} dias desde sua última visita. Toque para garantir seu horário desta semana!`,
+        url: `/m/${pro.slug}`,
+        tag: `winback-${pro.slug}`
+      });
+      sent += 1;
+    }
+
+    return sent;
+  } finally {
+    isRunningWinback = false;
+  }
+}
+
 export function startSchedulerWorkers(): void {
   const tz = env.APP_TIMEZONE;
 
-  // A cada 2 minutos: expira agendamentos pendentes e dispara lembretes 2h/24h
+  // A cada 2 minutos: expira agendamentos pendentes, lembretes 2h/24h, último chamado 30m e aviso pro 15m
   cron.schedule(
     '*/2 * * * *',
     async () => {
       try {
         await runExpirationJob();
         await runRemindersJob();
+        await runUrgentAlertsJob();
       } catch (err) {
         console.error('[Cron:2min] Erro:', err);
       }
@@ -370,7 +628,20 @@ export function startSchedulerWorkers(): void {
     { timezone: tz }
   );
 
-  // Diariamente às 09:00 em America/Belem: régua de Trial 14 dias + aviso renovação 3 dias antes
+  // 07:30 diário: Resumo Matinal da Agenda
+  cron.schedule(
+    '30 7 * * *',
+    async () => {
+      try {
+        await runMorningSummaryJob();
+      } catch (err) {
+        console.error('[Cron:ResumoMatinal] Erro:', err);
+      }
+    },
+    { timezone: tz }
+  );
+
+  // 09:00 diário: régua de Trial 14 dias + aviso renovação 3 dias antes
   cron.schedule(
     '0 9 * * *',
     async () => {
@@ -384,5 +655,31 @@ export function startSchedulerWorkers(): void {
     { timezone: tz }
   );
 
-  console.log(`[Workers] Crons de agenda, avaliação e renovação iniciados (fuso: ${tz}).`);
+  // 10:30 diário: Resgate automático de clientes sumidas (25-45 dias)
+  cron.schedule(
+    '30 10 * * *',
+    async () => {
+      try {
+        await runWinbackJob();
+      } catch (err) {
+        console.error('[Cron:Winback] Erro:', err);
+      }
+    },
+    { timezone: tz }
+  );
+
+  // 20:00 diário: Fechamento do Caixa do Dia (pendências)
+  cron.schedule(
+    '0 20 * * *',
+    async () => {
+      try {
+        await runEveningCashierJob();
+      } catch (err) {
+        console.error('[Cron:FechamentoCaixa] Erro:', err);
+      }
+    },
+    { timezone: tz }
+  );
+
+  console.log(`[Workers] Crons completos de agenda, retenção, avaliação e caixa iniciados (fuso: ${tz}).`);
 }

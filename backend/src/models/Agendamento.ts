@@ -37,6 +37,8 @@ export interface IAgendamento extends Document {
     confirmacao?: Date;
     lembrete24h?: Date;
     lembrete2h?: Date;
+    ultimoChamado30m?: Date;
+    avisoPro15m?: Date;
   };
   avaliacaoSolicitadaEm?: Date;
   avaliacaoEnviada?: boolean;
@@ -108,7 +110,9 @@ const AgendamentoSchema = new Schema<IAgendamento>(
     lembretesEnviados: {
       confirmacao: { type: Date },
       lembrete24h: { type: Date },
-      lembrete2h: { type: Date }
+      lembrete2h: { type: Date },
+      ultimoChamado30m: { type: Date },
+      avisoPro15m: { type: Date }
     },
     avaliacaoSolicitadaEm: { type: Date },
     avaliacaoEnviada: { type: Boolean, default: false }

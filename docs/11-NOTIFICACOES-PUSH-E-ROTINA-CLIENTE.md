@@ -43,3 +43,13 @@ Cole `Public Key` em `VAPID_PUBLIC_KEY`, `Private Key` em `VAPID_PRIVATE_KEY` e 
   - Cliente: abre `/cliente?instalar=1`
 - No frontend, `PwaInstallBanner.tsx` captura globalmente `beforeinstallprompt` (Android) para instalação em **1 toque** e exibe guia visual para Safari iOS, desaparecendo automaticamente quando aberto como PWA instalado (`display-mode: standalone`).
 - Ícones PNG `icon-192.png` e `icon-512.png` servidos em `frontend/public/` + listener `fetch` no `sw.js` garantindo 100% de compatibilidade com os critérios de instalabilidade do Chrome.
+
+
+## 7. Pacote de 7 Notificações Push de Alto Impacto (Retenção & Receita)
+1. **Resumo Matinal (`07:30` — Empreendedora):** total de atendimentos do dia, previsão em reais e 1º horário.
+2. **Próxima Cliente em 15 min (cron `2 min` — Empreendedora):** alerta antes da cliente chegar (`lembretesEnviados.avisoPro15m`).
+3. **Último Chamado 30 min antes de expirar (cron `2 min` — Cliente):** evita cancelamento por esquecimento (`lembretesEnviados.ultimoChamado30m`).
+4. **Resgate Automático de Cliente Sumida (`10:30` — Cliente):** 25–45 dias sem voltar e sem agendamento futuro, levando direto para `/m/:slug` (`ultimoResgateEnviadoEm` com trava de 30 dias).
+5. **Fechamento do Caixa (`20:00` — Empreendedora):** avisa somente se houver atendimentos de hoje ainda abertos.
+6. **Nova Avaliação 1–5★ Recebida (imediato — Empreendedora):** mostra nota e trecho do comentário.
+7. **Vaga Relâmpago (imediato — Empreendedora):** ao cancelar horário de **hoje**, leva direto para `/painel/divulgar` para postar nos Status.

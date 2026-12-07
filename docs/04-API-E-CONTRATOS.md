@@ -80,3 +80,7 @@ Formato: JSON (`Content-Type: application/json`)
   "message": "Esse horário acabou de ser preenchido, escolha outro."
 }
 ```
+
+
+## Login Unificado (`/api/auth/identify`)
+- `POST /api/auth/identify` *(público, com rate limit 30 req/15 min)*: recebe `{ whatsapp }`, normaliza para `55...` e retorna `{ isPro: boolean, isClient: boolean }` sem expor dados pessoais. Usado em `/entrar` para reconhecer automaticamente se é Cliente, Empreendedora ou abrir o modal de escolha quando possuir ambos os perfis.

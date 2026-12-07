@@ -1,4 +1,4 @@
-import { Headphones } from 'lucide-react';
+import { Briefcase, CalendarCheck2, Headphones, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CATEGORIAS_LISTA, CategoriaProfissional } from '../data/categorias';
@@ -6,15 +6,31 @@ import '../features/landing/landing.css';
 import {
   ApiError,
   confirmProPasswordReset,
+  identifyAccountByWhatsapp,
   loginPro,
   registerPro,
   requestProPasswordReset,
   setToken
 } from '../lib/api';
+import {
+  confirmClientPinReset,
+  loginClientAccount,
+  requestClientPinReset,
+  saveClientSession
+} from '../lib/clientApi';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../lib/support';
 
 interface AuthPageProps {
   mode: 'login' | 'register';
+}
+
+type DetectedRole = 'pro' | 'client';
+
+function formatPhoneBR(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
 export function AuthPage({ mode }: AuthPageProps) {
@@ -30,24 +46,83 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [bairro, setBairro] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [senha, setSenha] = useState('');
+  const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Login unificado (reconhecimento automático pelo telefone)
+  const [identified, setIdentified] = useState<{ isPro: boolean; isClient: boolean } | null>(null);
+  const [selectedRole, setSelectedRole] = useState<DetectedRole | null>(null);
+  const [showRolePickerModal, setShowRolePickerModal] = useState(false);
+  const [notFoundNotice, setNotFoundNotice] = useState(false);
+
+  // Recuperação em 2 etapas pelo WhatsApp
   const [resetStep, setResetStep] = useState<'none' | 'request' | 'confirm'>('none');
   const [resetCodigo, setResetCodigo] = useState('');
   const [resetFeedback, setResetFeedback] = useState('');
 
+  function resetLoginFlow() {
+    setIdentified(null);
+    setSelectedRole(null);
+    setShowRolePickerModal(false);
+    setNotFoundNotice(false);
+    setSenha('');
+    setPin('');
+    setError('');
+    setResetStep('none');
+    setResetCodigo('');
+    setResetFeedback('');
+  }
+
+  async function handleIdentify(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setNotFoundNotice(false);
+    setLoading(true);
+    try {
+      const res = await identifyAccountByWhatsapp(whatsapp);
+      setIdentified(res);
+
+      if (res.isPro && res.isClient) {
+        setShowRolePickerModal(true);
+      } else if (res.isPro) {
+        setSelectedRole('pro');
+      } else if (res.isClient) {
+        setSelectedRole('client');
+      } else {
+        setNotFoundNotice(true);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível verificar este número.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!isRegister && !selectedRole) {
+      await handleIdentify(e);
+      return;
+    }
+
     setError('');
     setLoading(true);
 
     try {
-      const result = isRegister
-        ? await registerPro({ nome, nomeFantasia, categoria, bairro, whatsapp, senha })
-        : await loginPro({ whatsapp, senha });
-
-      setToken(result.token);
-      navigate(result.profissional.onboardingConcluido ? '/painel' : '/onboarding');
+      if (isRegister) {
+        const result = await registerPro({ nome, nomeFantasia, categoria, bairro, whatsapp, senha });
+        setToken(result.token);
+        navigate(result.profissional.onboardingConcluido ? '/painel' : '/onboarding');
+      } else if (selectedRole === 'client') {
+        const result = await loginClientAccount({ whatsapp, pin });
+        saveClientSession(result.token, result.cliente);
+        navigate('/cliente');
+      } else {
+        const result = await loginPro({ whatsapp, senha });
+        setToken(result.token);
+        navigate(result.profissional.onboardingConcluido ? '/painel' : '/onboarding');
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -67,12 +142,12 @@ export function AuthPage({ mode }: AuthPageProps) {
             ← Voltar para início
           </Link>
           <h1 className="dondoca-titulo text-2xl font-bold text-[#1F1918] sm:text-3xl">
-            {isRegister ? 'Crie sua página em 5 minutos' : 'Entrar no seu painel'}
+            {isRegister ? 'Crie sua página em 5 minutos' : 'Entrar na Dondocca'}
           </h1>
           <p className="text-sm text-[#635652]">
             {isRegister
               ? '14 dias grátis sem cartão. Depois R$ 10/mês fixo, zero comissão.'
-              : 'Use o WhatsApp e a senha cadastrados na Dondocca.'}
+              : 'Digite seu WhatsApp — reconhecemos automaticamente se você é Cliente ou Empreendedora.'}
           </p>
         </header>
 
@@ -145,42 +220,141 @@ export function AuthPage({ mode }: AuthPageProps) {
             </>
           )}
 
+          {/* Campo WhatsApp */}
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-              WhatsApp (com DDD)
-            </label>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-xs font-semibold text-[#1F1918]">
+                WhatsApp (com DDD)
+              </label>
+              {!isRegister && selectedRole && (
+                <button
+                  type="button"
+                  onClick={resetLoginFlow}
+                  className="text-[11px] font-semibold text-[#B81D4E] hover:underline"
+                >
+                  Trocar número
+                </button>
+              )}
+            </div>
             <input
               type="tel"
               required
+              disabled={!isRegister && Boolean(selectedRole)}
               value={whatsapp}
-              onChange={(e) => setWhatsapp(e.target.value)}
+              onChange={(e) => {
+                setWhatsapp(formatPhoneBR(e.target.value));
+                if (notFoundNotice) setNotFoundNotice(false);
+              }}
               placeholder="(91) 99999-9999"
-              className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none disabled:opacity-75"
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Senha</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder="Mínimo 6 caracteres"
-              className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
-            />
-          </div>
+          {/* Aviso quando número não foi encontrado em nenhum painel */}
+          {!isRegister && notFoundNotice && (
+            <div className="space-y-2.5 rounded-xl border border-[#F5D0A9] bg-[#FEF6E7] p-3.5 text-xs text-[#92400E]">
+              <p className="font-semibold">
+                Não encontramos cadastro com este número ainda. Como você quer entrar?
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to="/cadastro"
+                  className="rounded-lg bg-[#B81D4E] py-2 text-center font-bold text-white"
+                >
+                  Criar página (Pro)
+                </Link>
+                <Link
+                  to="/cliente"
+                  className="rounded-lg bg-[#1F1918] py-2 text-center font-bold text-white"
+                >
+                  Sou Cliente
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Badge do perfil reconhecido no Login Unificado */}
+          {!isRegister && selectedRole && (
+            <div className="flex items-center justify-between rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1918]">
+                {selectedRole === 'pro' ? (
+                  <>
+                    <Briefcase className="h-3.5 w-3.5 text-[#B81D4E]" aria-hidden="true" />
+                    Painel da Empreendedora
+                  </>
+                ) : (
+                  <>
+                    <CalendarCheck2 className="h-3.5 w-3.5 text-[#177245]" aria-hidden="true" />
+                    Área da Cliente (Meus Horários)
+                  </>
+                )}
+              </span>
+              {identified?.isPro && identified?.isClient && (
+                <button
+                  type="button"
+                  onClick={() => setShowRolePickerModal(true)}
+                  className="text-[11px] font-semibold text-[#B81D4E] hover:underline"
+                >
+                  Trocar painel
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Campo Senha (Cadastro ou Empreendedora) */}
+          {(isRegister || selectedRole === 'pro') && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Senha</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                placeholder="Mínimo 6 caracteres"
+                className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+              />
+            </div>
+          )}
+
+          {/* Campo PIN de 4 números (Cliente reconhecida automaticamente) */}
+          {!isRegister && selectedRole === 'client' && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                Sua senha de 4 números (PIN)
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="\d{4}"
+                maxLength={4}
+                required
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="••••"
+                className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-center font-mono text-lg tracking-[0.5em] text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+              />
+            </div>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="dondoca-cta-primario w-full py-3 text-sm font-semibold disabled:opacity-60"
           >
-            {loading ? 'Aguarde...' : isRegister ? 'Começar 14 dias grátis' : 'Entrar'}
+            {loading
+              ? 'Aguarde...'
+              : isRegister
+                ? 'Começar 14 dias grátis'
+                : !selectedRole
+                  ? 'Continuar'
+                  : selectedRole === 'client'
+                    ? 'Entrar em Meus Horários'
+                    : 'Entrar no meu Painel'}
           </button>
 
-          {!isRegister && resetStep === 'none' && (
+          {/* Recuperação em 2 etapas pelo WhatsApp (para Empreendedora ou Cliente) */}
+          {!isRegister && selectedRole && resetStep === 'none' && (
             <div className="text-center">
               <button
                 type="button"
@@ -191,18 +365,22 @@ export function AuthPage({ mode }: AuthPageProps) {
                 }}
                 className="text-xs font-semibold text-[#B81D4E] hover:underline"
               >
-                Esqueci minha senha — redefinir em 2 etapas pelo WhatsApp
+                {selectedRole === 'client'
+                  ? 'Esqueci meu PIN — redefinir em 2 etapas pelo WhatsApp'
+                  : 'Esqueci minha senha — redefinir em 2 etapas pelo WhatsApp'}
               </button>
             </div>
           )}
 
-          {!isRegister && resetStep !== 'none' && (
+          {!isRegister && selectedRole && resetStep !== 'none' && (
             <div className="space-y-3 rounded-xl border border-[#B81D4E]/25 bg-[#FFF7F9] p-3.5">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-[#1F1918]">
                   {resetStep === 'request'
                     ? 'Etapa 1 de 2 — Receber código no WhatsApp'
-                    : 'Etapa 2 de 2 — Código + Nova Senha'}
+                    : selectedRole === 'client'
+                      ? 'Etapa 2 de 2 — Código + Novo PIN'
+                      : 'Etapa 2 de 2 — Código + Nova Senha'}
                 </p>
                 <button
                   type="button"
@@ -230,7 +408,10 @@ export function AuthPage({ mode }: AuthPageProps) {
                     setError('');
                     setResetFeedback('');
                     try {
-                      const res = await requestProPasswordReset(whatsapp);
+                      const res =
+                        selectedRole === 'client'
+                          ? await requestClientPinReset(whatsapp)
+                          : await requestProPasswordReset(whatsapp);
                       setResetFeedback(res.message);
                       setResetStep('confirm');
                     } catch (err) {
@@ -245,9 +426,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                   }}
                   className="w-full rounded-lg bg-[#1F1918] py-2.5 text-xs font-bold text-white disabled:opacity-50"
                 >
-                  {loading
-                    ? 'Enviando código...'
-                    : 'Enviar código de 6 dígitos no meu WhatsApp'}
+                  {loading ? 'Enviando código...' : 'Enviar código de 6 dígitos no meu WhatsApp'}
                 </button>
               ) : (
                 <div className="space-y-2.5">
@@ -260,32 +439,55 @@ export function AuthPage({ mode }: AuthPageProps) {
                     placeholder="Código de 6 dígitos do WhatsApp"
                     className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-center font-mono text-sm tracking-[0.35em]"
                   />
-                  <input
-                    type="password"
-                    minLength={6}
-                    value={senha}
-                    onChange={(e) => setSenha(e.target.value)}
-                    placeholder="Nova senha (mínimo 6 caracteres)"
-                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm"
-                  />
+                  {selectedRole === 'client' ? (
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="Novo PIN de 4 números"
+                      className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-center font-mono text-sm tracking-[0.4em]"
+                    />
+                  ) : (
+                    <input
+                      type="password"
+                      minLength={6}
+                      value={senha}
+                      onChange={(e) => setSenha(e.target.value)}
+                      placeholder="Nova senha (mínimo 6 caracteres)"
+                      className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm"
+                    />
+                  )}
                   <button
                     type="button"
-                    disabled={loading || resetCodigo.length !== 6 || senha.length < 6}
+                    disabled={
+                      loading ||
+                      resetCodigo.length !== 6 ||
+                      (selectedRole === 'client' ? pin.length !== 4 : senha.length < 6)
+                    }
                     onClick={async () => {
                       setLoading(true);
                       setError('');
                       try {
-                        const res = await confirmProPasswordReset({
-                          whatsapp,
-                          codigo: resetCodigo,
-                          novaSenha: senha
-                        });
+                        const res =
+                          selectedRole === 'client'
+                            ? await confirmClientPinReset({
+                                whatsapp,
+                                codigo: resetCodigo,
+                                novoPin: pin
+                              })
+                            : await confirmProPasswordReset({
+                                whatsapp,
+                                codigo: resetCodigo,
+                                novaSenha: senha
+                              });
                         setResetFeedback(res.message);
                         setResetStep('none');
                         setResetCodigo('');
                       } catch (err) {
                         setError(
-                          err instanceof ApiError ? err.message : 'Erro ao redefinir sua senha.'
+                          err instanceof ApiError ? err.message : 'Erro ao redefinir seu acesso.'
                         );
                       } finally {
                         setLoading(false);
@@ -293,7 +495,11 @@ export function AuthPage({ mode }: AuthPageProps) {
                     }}
                     className="w-full rounded-lg bg-[#177245] py-2.5 text-xs font-bold text-white disabled:opacity-50"
                   >
-                    {loading ? 'Salvando...' : 'Confirmar nova senha'}
+                    {loading
+                      ? 'Salvando...'
+                      : selectedRole === 'client'
+                        ? 'Confirmar novo PIN'
+                        : 'Confirmar nova senha'}
                   </button>
                 </div>
               )}
@@ -302,7 +508,10 @@ export function AuthPage({ mode }: AuthPageProps) {
 
           <div className="border-t border-[#F4EEE8] pt-3 text-center">
             <a
-              href={getSupportWhatsappUrl(isRegister ? 'duvida_pro' : 'reset_pro', whatsapp)}
+              href={getSupportWhatsappUrl(
+                isRegister ? 'duvida_pro' : selectedRole === 'client' ? 'reset_cliente' : 'reset_pro',
+                whatsapp
+              )}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#177245] hover:underline"
@@ -310,7 +519,7 @@ export function AuthPage({ mode }: AuthPageProps) {
               <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
               {isRegister
                 ? `Dúvidas? Fale com o Suporte ${SUPPORT_WHATSAPP_DISPLAY}`
-                : `Esqueceu a senha? Fale com o Suporte ${SUPPORT_WHATSAPP_DISPLAY}`}
+                : `Precisa de ajuda? Fale com o Suporte ${SUPPORT_WHATSAPP_DISPLAY}`}
             </a>
           </div>
         </form>
@@ -333,6 +542,89 @@ export function AuthPage({ mode }: AuthPageProps) {
           )}
         </p>
       </div>
+
+      {/* Modal de escolha quando o mesmo WhatsApp é Empreendedora E Cliente */}
+      {showRolePickerModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-escolha-painel"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1918]/60 p-4"
+        >
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-[#EAE2DA] bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#B81D4E]">
+                  Dois acessos encontrados
+                </p>
+                <h2
+                  id="titulo-escolha-painel"
+                  className="dondoca-titulo mt-0.5 text-xl font-bold text-[#1F1918]"
+                >
+                  Qual painel você quer acessar?
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRolePickerModal(false)}
+                aria-label="Fechar"
+                className="rounded-lg p-1 text-[#635652] hover:bg-[#FAF7F4]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#635652]">
+              O número <strong>{whatsapp}</strong> tem cadastro como Empreendedora e como Cliente.
+              Escolha onde deseja entrar agora:
+            </p>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRole('pro');
+                  setShowRolePickerModal(false);
+                  setResetStep('none');
+                  setError('');
+                }}
+                className="flex w-full items-center gap-3 rounded-xl border border-[#B81D4E]/30 bg-[#FFF7F9] p-3.5 text-left transition hover:border-[#B81D4E]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#B81D4E] text-white">
+                  <Briefcase className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-[#1F1918]">Painel da Empreendedora</p>
+                  <p className="text-[11px] text-[#635652]">
+                    Gerenciar minha agenda, clientes, caixa e WhatsApp
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRole('client');
+                  setShowRolePickerModal(false);
+                  setResetStep('none');
+                  setError('');
+                }}
+                className="flex w-full items-center gap-3 rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] p-3.5 text-left transition hover:border-[#177245]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#177245] text-white">
+                  <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-[#1F1918]">Área da Cliente</p>
+                  <p className="text-[11px] text-[#635652]">
+                    Ver meus horários agendados, histórico e espaços favoritos
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

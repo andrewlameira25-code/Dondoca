@@ -1,3 +1,4 @@
+
 # 11 — Notificações Push (Web Push VAPID) e Rotina da Cliente (`/cliente`)
 
 > Especificação aprovada pelo Gerente do Projeto (Andrew). Custo **R$ 0** usando W3C Web Push (VAPID) + Service Worker PWA (`frontend/public/sw.js`).

@@ -506,3 +506,13 @@ export async function reschedulePublicBooking(
     body: JSON.stringify(payload)
   });
 }
+
+
+export async function identifyAccountByWhatsapp(
+  whatsapp: string
+): Promise<{ isPro: boolean; isClient: boolean }> {
+  return request('/auth/identify', {
+    method: 'POST',
+    body: JSON.stringify({ whatsapp })
+  });
+}

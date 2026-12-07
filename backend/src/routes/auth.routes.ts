@@ -1,13 +1,53 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { env } from '../config/env';
+import { ContaClienteModel } from '../models/ContaCliente';
 import { getDefaultHorarios, ProfissionalModel } from '../models/Profissional';
 import { requestOtpReset, verifyAndConsumeOtp } from '../services/otp.service';
 import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
 export const authRouter = Router();
+
+const identifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'TOO_MANY_REQUESTS',
+    message: 'Muitas consultas em sequência. Aguarde alguns minutos.'
+  }
+});
+
+// Identifica automaticamente se o WhatsApp pertence a Empreendedora, Cliente ou ambos
+authRouter.post('/identify', identifyLimiter, async (req, res, next) => {
+  try {
+    const rawWa = typeof req.body?.whatsapp === 'string' ? req.body.whatsapp : '';
+    const whatsapp = normalizeWhatsappBR(rawWa);
+    if (whatsapp.length < 12) {
+      res.status(400).json({
+        error: 'INVALID_WHATSAPP',
+        message: 'Informe um WhatsApp válido com DDD (ex: 91 99999-9999).'
+      });
+      return;
+    }
+
+    const [isPro, isClient] = await Promise.all([
+      ProfissionalModel.exists({ whatsapp }),
+      ContaClienteModel.exists({ whatsapp })
+    ]);
+
+    res.json({
+      isPro: Boolean(isPro),
+      isClient: Boolean(isClient)
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 const categoriaEnum = z.enum([
   'manicure',

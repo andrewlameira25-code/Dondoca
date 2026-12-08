@@ -575,3 +575,76 @@ export interface ProSystemMeta {
 export async function fetchProSystemMeta(): Promise<ProSystemMeta> {
   return request('/pro/sistema/meta', { method: 'GET' }, true);
 }
+
+
+export interface ProDetalhesResponse {
+  semanaInicio: string;
+  agendamentosSemana: Array<{
+    _id: string;
+    dataHora: string;
+    dataFim: string;
+    status: 'pendente' | 'confirmado' | 'concluido' | 'cancelado' | 'falta';
+    servicoNome: string;
+    preco: number;
+    duracaoMin: number;
+    clienteNome: string;
+  }>;
+  bloqueiosSemana: Array<{
+    _id: string;
+    inicio: string;
+    fim: string;
+    motivo?: string;
+  }>;
+  performance30d: {
+    concluidos: number;
+    faltas: number;
+    cancelados: number;
+    faturamento30d: number;
+    taxaComparecimentoPct: number;
+    topServicos: Array<{ nome: string; qtd: number; valor: number }>;
+    diaPico: string | null;
+    turnoPico: string | null;
+  };
+  checklist: {
+    temServicos: boolean;
+    temHorarios: boolean;
+    temFoto: boolean;
+    temBio: boolean;
+    qtdPortfolio: number;
+    temChavePix: boolean;
+    whatsappConectado: boolean;
+    notaMedia: number;
+    totalAvaliacoes: number;
+  };
+  conta: {
+    statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
+    trialTerminaEm?: string;
+    assinaturaValidaAte?: string;
+    totalIndicacoesConvertidas: number;
+    modoAusenteAte?: string | null;
+    pagamentos: Array<{
+      orderNsu: string;
+      valorCentavos: number;
+      diasAcesso: number;
+      status: 'pendente' | 'pago' | 'expirado';
+      captureMethod?: string;
+      pagoEm?: string;
+      createdAt: string;
+    }>;
+  };
+}
+
+export async function fetchProDetalhes(semanaInicio?: string): Promise<ProDetalhesResponse> {
+  const qs = semanaInicio ? `?semanaInicio=${encodeURIComponent(semanaInicio)}` : '';
+  return request(`/pro/detalhes${qs}`, { method: 'GET' }, true);
+}
+
+export async function updateProPausaAgenda(
+  modoAusenteAte: string | null
+): Promise<{ modoAusenteAte: string | null }> {
+  return request(
+    '/pro/pausa-agenda',
+    { method: 'PATCH', body: JSON.stringify({ modoAusenteAte }) },
+    true
+  );
+}

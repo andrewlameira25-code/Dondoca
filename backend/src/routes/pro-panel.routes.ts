@@ -905,3 +905,233 @@ proPanelRouter.get('/sistema/meta', async (req: AuthenticatedRequest, res, next)
     next(err);
   }
 });
+
+
+// 11. Aba "Detalhes": Grade Semanal + Raio-X 30 dias + Checklist de Saúde + Assinatura
+function getMondayOfWeekYMD(referenceYMD: string): string {
+  const ref = new Date(`${referenceYMD}T12:00:00-03:00`);
+  const dow = ref.getUTCDay(); // 0 = Dom, 1 = Seg ...
+  const diffToMonday = dow === 0 ? -6 : 1 - dow;
+  const monday = new Date(ref.getTime() + diffToMonday * 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Belem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(monday);
+}
+
+proPanelRouter.get('/detalhes', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const hojeYMD = getTodayBelemYMD();
+    const rawSemana =
+      typeof req.query.semanaInicio === 'string' && dateRegex.test(req.query.semanaInicio)
+        ? req.query.semanaInicio
+        : getMondayOfWeekYMD(hojeYMD);
+
+    const { inicio: inicioSemana } = getBelemDayBounds(rawSemana);
+    const fimSemana = new Date(inicioSemana.getTime() + 7 * 24 * 60 * 60 * 1000 - 1);
+    const now = new Date();
+    const trintaDiasAtras = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    const [pro, agendamentosSemana, bloqueiosSemana, agendamentos30d, pagamentos] =
+      await Promise.all([
+        ProfissionalModel.findById(req.tenantId)
+          .select(
+            'nomeFantasia slug fotoUrl bio servicos horariosFuncionamento portfolio configAgenda whatsappConexao statusAssinatura trialTerminaEm assinaturaValidaAte totalIndicacoesConvertidas notaMedia totalAvaliacoes'
+          )
+          .lean(),
+        AgendamentoModel.find({
+          profissionalId: req.tenantId,
+          status: { $ne: 'cancelado' },
+          dataHora: { $gte: inicioSemana, $lte: fimSemana }
+        })
+          .populate('clienteId', 'nome whatsapp')
+          .sort({ dataHora: 1 })
+          .lean(),
+        BloqueioAgendaModel.find({
+          profissionalId: req.tenantId,
+          inicio: { $lte: fimSemana },
+          fim: { $gte: inicioSemana }
+        })
+          .sort({ inicio: 1 })
+          .lean(),
+        AgendamentoModel.find({
+          profissionalId: req.tenantId,
+          dataHora: { $gte: trintaDiasAtras, $lte: now }
+        })
+          .select('status dataHora servicoSnapshot pagamento')
+          .lean(),
+        AssinaturaPagamentoModel.find({ profissionalId: req.tenantId })
+          .sort({ createdAt: -1 })
+          .limit(5)
+          .select('orderNsu valorCentavos diasAcesso status pagoEm createdAt captureMethod')
+          .lean()
+      ]);
+
+    if (!pro) {
+      res.status(404).json({ error: 'NOT_FOUND', message: 'Profissional não encontrada.' });
+      return;
+    }
+
+    // Raio-X dos últimos 30 dias
+    let concluidos = 0;
+    let faltas = 0;
+    let cancelados = 0;
+    let faturamento30d = 0;
+    const servicosMap = new Map<string, { nome: string; qtd: number; valor: number }>();
+    const diasSemanaCount = [0, 0, 0, 0, 0, 0, 0];
+    const turnosCount = { manha: 0, tarde: 0, noite: 0 };
+
+    for (const ag of agendamentos30d) {
+      if (ag.status === 'concluido') {
+        concluidos += 1;
+        const valor = ag.pagamento?.valorPago ?? ag.servicoSnapshot.preco;
+        faturamento30d += valor;
+        const nome = ag.servicoSnapshot.nome;
+        const cur = servicosMap.get(nome) || { nome, qtd: 0, valor: 0 };
+        cur.qtd += 1;
+        cur.valor += valor;
+        servicosMap.set(nome, cur);
+
+        const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(
+          ag.dataHora
+        );
+        const dow = new Date(`${ymd}T12:00:00-03:00`).getUTCDay();
+        diasSemanaCount[dow] += 1;
+
+        const horaNum = Number(
+          new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'America/Belem',
+            hour: '2-digit',
+            hour12: false
+          }).format(ag.dataHora)
+        );
+        if (horaNum < 12) turnosCount.manha += 1;
+        else if (horaNum < 18) turnosCount.tarde += 1;
+        else turnosCount.noite += 1;
+      } else if (ag.status === 'falta') {
+        faltas += 1;
+      } else if (ag.status === 'cancelado') {
+        cancelados += 1;
+      }
+    }
+
+    const baseComparecimento = concluidos + faltas;
+    const taxaComparecimentoPct =
+      baseComparecimento > 0 ? Math.round((concluidos / baseComparecimento) * 100) : 100;
+
+    const topServicos = Array.from(servicosMap.values())
+      .sort((a, b) => b.valor - a.valor || b.qtd - a.qtd)
+      .slice(0, 5);
+
+    const DIAS_NOMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    let bestDowIdx = -1;
+    let bestDowCount = 0;
+    diasSemanaCount.forEach((cnt, idx) => {
+      if (cnt > bestDowCount) {
+        bestDowCount = cnt;
+        bestDowIdx = idx;
+      }
+    });
+
+    const turnoPico =
+      concluidos === 0
+        ? null
+        : turnosCount.tarde >= turnosCount.manha && turnosCount.tarde >= turnosCount.noite
+          ? 'Tarde (12h–18h)'
+          : turnosCount.manha >= turnosCount.noite
+            ? 'Manhã (até 12h)'
+            : 'Noite (após 18h)';
+
+    const horariosObj = (pro.horariosFuncionamento || {}) as Record<string, { ativo?: boolean }>;
+    const temHorarios = Object.values(horariosObj).some((d) => Boolean(d?.ativo));
+
+    res.json({
+      semanaInicio: rawSemana,
+      agendamentosSemana: agendamentosSemana.map((a) => ({
+        _id: String(a._id),
+        dataHora: a.dataHora,
+        dataFim: a.dataFim,
+        status: a.status,
+        servicoNome: a.servicoSnapshot.nome,
+        preco: a.servicoSnapshot.preco,
+        duracaoMin: a.servicoSnapshot.duracaoMin,
+        clienteNome: (a.clienteId as unknown as { nome?: string } | null)?.nome || 'Cliente'
+      })),
+      bloqueiosSemana: bloqueiosSemana.map((b) => ({
+        _id: String(b._id),
+        inicio: b.inicio,
+        fim: b.fim,
+        motivo: b.motivo
+      })),
+      performance30d: {
+        concluidos,
+        faltas,
+        cancelados,
+        faturamento30d,
+        taxaComparecimentoPct,
+        topServicos,
+        diaPico: bestDowIdx >= 0 ? DIAS_NOMES[bestDowIdx] : null,
+        turnoPico
+      },
+      checklist: {
+        temServicos: (pro.servicos || []).some((s) => s.ativo),
+        temHorarios,
+        temFoto: Boolean(pro.fotoUrl?.trim()),
+        temBio: Boolean(pro.bio?.trim()),
+        qtdPortfolio: (pro.portfolio || []).length,
+        temChavePix: Boolean(pro.configAgenda?.chavePix?.trim()),
+        whatsappConectado: pro.whatsappConexao?.status === 'conectado',
+        notaMedia: pro.notaMedia || 0,
+        totalAvaliacoes: pro.totalAvaliacoes || 0
+      },
+      conta: {
+        statusAssinatura: pro.statusAssinatura,
+        trialTerminaEm: pro.trialTerminaEm,
+        assinaturaValidaAte: pro.assinaturaValidaAte,
+        totalIndicacoesConvertidas: pro.totalIndicacoesConvertidas || 0,
+        modoAusenteAte: pro.configAgenda?.modoAusenteAte || null,
+        pagamentos
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 12. Modo Férias / Pausar Agenda em 1 toque
+proPanelRouter.patch('/pausa-agenda', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const modoAusenteAte = req.body?.modoAusenteAte;
+    let parsedDate: Date | null = null;
+    if (typeof modoAusenteAte === 'string' && modoAusenteAte.trim()) {
+      const candidate = new Date(
+        dateRegex.test(modoAusenteAte.trim())
+          ? `${modoAusenteAte.trim()}T23:59:59-03:00`
+          : modoAusenteAte.trim()
+      );
+      if (Number.isNaN(candidate.getTime())) {
+        res.status(400).json({ error: 'INVALID_DATE', message: 'Data de pausa inválida.' });
+        return;
+      }
+      parsedDate = candidate;
+    }
+
+    const updated = await ProfissionalModel.findByIdAndUpdate(
+      req.tenantId,
+      parsedDate
+        ? { $set: { 'configAgenda.modoAusenteAte': parsedDate } }
+        : { $unset: { 'configAgenda.modoAusenteAte': 1 } },
+      { new: true }
+    )
+      .select('configAgenda.modoAusenteAte')
+      .lean();
+
+    res.json({
+      modoAusenteAte: updated?.configAgenda?.modoAusenteAte || null
+    });
+  } catch (err) {
+    next(err);
+  }
+});

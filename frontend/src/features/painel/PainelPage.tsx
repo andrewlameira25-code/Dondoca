@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Headphones,
   HelpCircle,
+  LayoutGrid,
   LogOut,
   MessageCircle,
   Plus,
@@ -59,10 +60,11 @@ import { BloqueiosView } from './BloqueiosView';
 import { CaixaDoDiaCard } from './CaixaDoDiaCard';
 import { CardAvaliacaoStatusModal } from './CardAvaliacaoStatusModal';
 import { CarteiraClientesView } from './CarteiraClientesView';
+import { DetalhesView } from './DetalhesView';
 import { IndiqueGanheCard } from './IndiqueGanheCard';
 import { ModalEncaixeManual } from './ModalEncaixeManual';
 
-type AbaPainel = 'hoje' | 'clientes' | 'bloqueios';
+type AbaPainel = 'hoje' | 'detalhes' | 'clientes' | 'bloqueios';
 
 function getBelemYMD(offsetDays = 0): string {
   const target = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
@@ -342,6 +344,7 @@ export function PainelPage() {
                 type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(publicUrl);
+                  localStorage.setItem('dondocca_divulgou_link', '1');
                   showToast('Link da sua página copiado!');
                 }}
                 className="inline-flex items-center gap-1 font-semibold text-[#B81D4E] hover:underline"
@@ -363,6 +366,7 @@ export function PainelPage() {
             {(
               [
                 { id: 'hoje', label: 'Hoje', icon: CalendarDays },
+                { id: 'detalhes', label: 'Detalhes', icon: LayoutGrid },
                 { id: 'clientes', label: 'Clientes', icon: Users },
                 { id: 'bloqueios', label: 'Bloqueios', icon: Ban }
               ] as const
@@ -920,6 +924,17 @@ export function PainelPage() {
           />
         )}
 
+        {/* ABA DETALHES (Grade Semanal + Checklist 0-100% + Raio-X + Modo Férias) */}
+        {aba === 'detalhes' && (
+          <DetalhesView
+            onSelectDateInHoje={(dateYMD) => {
+              setSelectedDate(dateYMD);
+              setAba('hoje');
+            }}
+            onToast={showToast}
+          />
+        )}
+
         {/* ABA BLOQUEIOS */}
         {aba === 'bloqueios' && (
           <BloqueiosView
@@ -962,10 +977,11 @@ export function PainelPage() {
         aria-label="Navegação inferior"
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#EAE2DA] bg-white/95 backdrop-blur lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3">
+        <div className="mx-auto grid max-w-md grid-cols-4">
           {(
             [
               { id: 'hoje', label: 'Hoje', icon: CalendarDays },
+              { id: 'detalhes', label: 'Detalhes', icon: LayoutGrid },
               { id: 'clientes', label: 'Clientes', icon: Users },
               { id: 'bloqueios', label: 'Bloqueios', icon: Ban }
             ] as const

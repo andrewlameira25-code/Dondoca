@@ -29,6 +29,11 @@
       rel="stylesheet"
     />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      if (localStorage.getItem('dondocca_theme') === 'dark') {
+        document.documentElement.classList.add('dondoca-dark');
+      }
+    </script>
     <title>Dondocca — Agenda para Empreendedoras Autônomas</title>
   </head>
   <body class="bg-[#FAF7F4] text-[#1F1918] antialiased">

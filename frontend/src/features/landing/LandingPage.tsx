@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { CategoriaProfissional } from '../../data/categorias';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import { ComparativoCadernoVsDondoca } from './ComparativoCadernoVsDondoca';
@@ -49,6 +50,7 @@ export function LandingPage() {
           </Link>
 
           <nav aria-label="Acesso rápido" className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggleButton />
             <Link
               to="/cliente"
               className="text-xs font-semibold text-[#635652] hover:text-[#B81D4E]"

@@ -15,6 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GuidedTour, TourStep } from '../components/GuidedTour';
+import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import {
   CATEGORIAS_CATALOGO,
   CATEGORIAS_LISTA,
@@ -334,6 +335,7 @@ export function OnboardingPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <ThemeToggleButton />
             <button
               type="button"
               onClick={() => setTourOpen(true)}

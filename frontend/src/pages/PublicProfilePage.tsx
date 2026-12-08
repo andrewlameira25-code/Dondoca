@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { CATEGORIAS_CATALOGO } from '../data/categorias';
 import '../features/landing/landing.css';
 import { getCachedClientProfile, getClientToken, saveClientSession } from '../lib/clientApi';
@@ -579,25 +580,28 @@ export function PublicProfilePage() {
               {abertaAgora ? 'Aberta agora' : 'Agenda online 24h'}
             </span>
 
-            <button
-              type="button"
-              onClick={handleSharePage}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                isMinimal
-                  ? 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918]'
-                  : 'bg-white/20 text-white backdrop-blur-sm hover:bg-white/30'
-              }`}
-            >
-              {copiedShare ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" /> Copiado
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" /> Compartilhar
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <ThemeToggleButton variant={isMinimal ? 'default' : 'overlay'} />
+              <button
+                type="button"
+                onClick={handleSharePage}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  isMinimal
+                    ? 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918]'
+                    : 'bg-white/20 text-white backdrop-blur-sm hover:bg-white/30'
+                }`}
+              >
+                {copiedShare ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" /> Copiado
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" /> Compartilhar
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="text-center">

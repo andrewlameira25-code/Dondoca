@@ -53,6 +53,7 @@ import { Profissional } from '../../types/profile';
 import { GuidedTour, TourStep } from '../../components/GuidedTour';
 import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
 import { PwaInstallBanner } from '../../components/PwaInstallBanner';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { getSupportWhatsappUrl } from '../../lib/support';
 import '../landing/landing.css';
 import { AssinaturaBanner } from './AssinaturaBanner';
@@ -397,6 +398,7 @@ export function PainelPage() {
               <MessageCircle className="h-4 w-4 text-[#177245]" aria-hidden="true" />
               <span className="hidden sm:inline">Meu Zap</span>
             </Link>
+            <ThemeToggleButton />
             <button
               type="button"
               onClick={() => setTourOpen(true)}

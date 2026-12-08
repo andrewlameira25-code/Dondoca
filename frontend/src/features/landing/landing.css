@@ -85,3 +85,126 @@
 .dondoca-slider {
   accent-color: var(--dondoca-primaria);
 }
+
+
+/* ==========================================================================
+   MODO ESCURO — ÔNIX LUXO (ativado individualmente por cada usuário via 🌙)
+   Padrão do sistema permanece Claro (Creme Porcelana).
+   ========================================================================== */
+html.dondoca-dark {
+  color-scheme: dark;
+  --dondoca-primaria: #d6245b;
+  --dondoca-primaria-hover: #b81d4e;
+  --dondoca-primaria-ativa: #96143d;
+  --dondoca-primaria-suave: rgba(214, 36, 91, 0.16);
+  --dondoca-secundaria: #d89b6d;
+  --dondoca-fundo: #111113;
+  --dondoca-superficie: #1c1c20;
+  --dondoca-borda: rgba(255, 255, 255, 0.11);
+  --dondoca-texto: #faf7f4;
+  --dondoca-texto-suave: #b2aba5;
+  --dondoca-sucesso: #34d399;
+  --dondoca-sucesso-suave: rgba(23, 114, 69, 0.22);
+  --dondoca-alerta: #fbbf24;
+  --dondoca-alerta-suave: rgba(180, 83, 9, 0.22);
+}
+
+html.dondoca-dark body {
+  background-color: #111113 !important;
+  color: #faf7f4 !important;
+}
+
+html.dondoca-dark .dondoca-landing {
+  background-color: #111113;
+  color: #faf7f4;
+}
+
+html.dondoca-dark .dondoca-card-editorial {
+  background-color: #1c1c20;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+html.dondoca-dark .dondoca-cta-secundario {
+  background-color: #232329;
+  color: #faf7f4;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.dondoca-dark .dondoca-cta-secundario:hover {
+  background-color: #2c2c34;
+}
+
+/* Mapeamento limpo das superfícies e textos claros do Tailwind no modo escuro */
+html.dondoca-dark .dondoca-landing header,
+html.dondoca-dark .dondoca-landing nav.fixed {
+  background-color: rgba(17, 17, 19, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dondoca-dark .dondoca-landing .bg-white,
+html.dondoca-dark .dondoca-landing .bg-white\/95 {
+  background-color: #1c1c20 !important;
+}
+
+html.dondoca-dark .dondoca-landing .bg-\[\#FAF7F4\],
+html.dondoca-dark .dondoca-landing .bg-\[\#F4EEE8\],
+html.dondoca-dark .dondoca-landing .bg-\[\#FFF7F9\],
+html.dondoca-dark .dondoca-landing .bg-\[\#FDF1F5\],
+html.dondoca-dark .dondoca-landing .bg-\[\#F6FBF8\] {
+  background-color: #24242a !important;
+}
+
+html.dondoca-dark .dondoca-landing .bg-\[\#EBF7F0\],
+html.dondoca-dark .dondoca-landing .bg-\[\#EDF8F2\] {
+  background-color: rgba(23, 114, 69, 0.2) !important;
+}
+
+html.dondoca-dark .dondoca-landing .bg-\[\#FEF6E7\] {
+  background-color: rgba(180, 83, 9, 0.22) !important;
+}
+
+html.dondoca-dark .dondoca-landing .border-\[\#EAE2DA\],
+html.dondoca-dark .dondoca-landing .border-\[\#F1EAE3\],
+html.dondoca-dark .dondoca-landing .border-\[\#F4EEE8\],
+html.dondoca-dark .dondoca-landing .border-\[\#EAE2DA\]\/80 {
+  border-color: rgba(255, 255, 255, 0.11) !important;
+}
+
+html.dondoca-dark .dondoca-landing .text-\[\#1F1918\],
+html.dondoca-dark .dondoca-landing .text-\[\#4A3F3D\] {
+  color: #faf7f4 !important;
+}
+
+html.dondoca-dark .dondoca-landing .text-\[\#635652\],
+html.dondoca-dark .dondoca-landing .text-\[\#5C4E4B\],
+html.dondoca-dark .dondoca-landing .text-\[\#8E817C\] {
+  color: #b2aba5 !important;
+}
+
+html.dondoca-dark .dondoca-landing .text-\[\#145C38\],
+html.dondoca-dark .dondoca-landing .text-\[\#3F5E4E\] {
+  color: #86efac !important;
+}
+
+html.dondoca-dark .dondoca-landing .text-\[\#92400E\] {
+  color: #fcd34d !important;
+}
+
+html.dondoca-dark .dondoca-landing input,
+html.dondoca-dark .dondoca-landing textarea,
+html.dondoca-dark .dondoca-landing select {
+  background-color: #16161a !important;
+  color: #faf7f4 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html.dondoca-dark .dondoca-landing input::placeholder,
+html.dondoca-dark .dondoca-landing textarea::placeholder {
+  color: #7c7672 !important;
+}
+
+html.dondoca-dark .dondoca-mockup-celular {
+  background-color: #18181c;
+  border-color: #2c2c34;
+}

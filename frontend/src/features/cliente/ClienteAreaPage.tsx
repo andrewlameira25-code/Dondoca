@@ -33,6 +33,7 @@ import {
 import { GuidedTour, TourStep } from '../../components/GuidedTour';
 import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
 import { PwaInstallBanner } from '../../components/PwaInstallBanner';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import '../landing/landing.css';
 
@@ -435,6 +436,7 @@ export function ClienteAreaPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <ThemeToggleButton />
             <button
               type="button"
               onClick={() => setTourOpen(true)}

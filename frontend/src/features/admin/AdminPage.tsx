@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import {
   AdminOverviewResponse,
   AdminProItem,
@@ -225,6 +226,7 @@ export function AdminPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggleButton variant="darkHeader" />
             <button
               type="button"
               onClick={() => void loadOverview()}

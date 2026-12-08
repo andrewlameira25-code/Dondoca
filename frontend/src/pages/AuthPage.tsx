@@ -1,6 +1,7 @@
 import { Briefcase, CalendarCheck2, Headphones, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import { CATEGORIAS_LISTA, CategoriaProfissional } from '../data/categorias';
 import '../features/landing/landing.css';
 import {
@@ -169,9 +170,12 @@ export function AuthPage({ mode }: AuthPageProps) {
     <main className="dondoca-landing min-h-screen px-4 py-8">
       <div className="mx-auto max-w-md space-y-6">
         <header className="space-y-2 text-center">
-          <Link to="/" className="text-xs font-semibold text-[#B81D4E] hover:underline">
-            ← Voltar para início
-          </Link>
+          <div className="flex items-center justify-between">
+            <Link to="/" className="text-xs font-semibold text-[#B81D4E] hover:underline">
+              ← Voltar para início
+            </Link>
+            <ThemeToggleButton />
+          </div>
           <h1 className="dondoca-titulo text-2xl font-bold text-[#1F1918] sm:text-3xl">
             {isRegister ? 'Crie sua página em 5 minutos' : 'Entrar na Dondocca'}
           </h1>

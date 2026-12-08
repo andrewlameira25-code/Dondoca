@@ -17,6 +17,7 @@ function resolveApiUrl(): string {
 
 const API_URL = resolveApiUrl();
 const TOKEN_KEY = 'dondoca_token';
+const PRO_CACHE_KEY = 'dondoca_pro_profile_cache';
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -26,8 +27,26 @@ export function setToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
+export function saveCachedProProfile(profile: Profissional): void {
+  try {
+    sessionStorage.setItem(PRO_CACHE_KEY, JSON.stringify(profile));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function getCachedProProfile(): Profissional | null {
+  try {
+    const raw = sessionStorage.getItem(PRO_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as Profissional) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(PRO_CACHE_KEY);
 }
 
 export class ApiError extends Error {

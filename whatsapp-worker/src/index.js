@@ -436,10 +436,29 @@ async function restoreSavedSessions() {
   }
 }
 
+const RENDER_KEEPALIVE_URL = (
+  process.env.RENDER_KEEPALIVE_URL || 'https://dondoca.onrender.com/api/health'
+).trim();
+
+function startRenderKeepAlive() {
+  if (!RENDER_KEEPALIVE_URL) return;
+  const ping = async () => {
+    try {
+      const res = await fetch(RENDER_KEEPALIVE_URL, { method: 'GET' });
+      console.log(`[KeepAlive] Render ping (${res.status}) em ${new Date().toLocaleTimeString('pt-BR')}`);
+    } catch (err) {
+      console.warn('[KeepAlive] Falha no ping do Render:', err?.message || err);
+    }
+  };
+  setTimeout(ping, 10 * 1000);
+  setInterval(ping, 10 * 60 * 1000);
+}
+
 app.listen(PORT, () => {
   console.log(`[Dondocca WhatsApp Worker] Rodando na porta ${PORT} (Baileys nativo, sem Docker)`);
   if (!API_KEY) {
     console.warn('[AVISO] Defina EVOLUTION_API_KEY no arquivo .env antes de receber chamadas!');
   }
   restoreSavedSessions();
+  startRenderKeepAlive();
 });

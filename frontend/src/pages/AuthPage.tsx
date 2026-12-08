@@ -10,6 +10,7 @@ import {
   loginPro,
   registerPro,
   requestProPasswordReset,
+  saveCachedProProfile,
   setToken,
   warmupApi
 } from '../lib/api';
@@ -101,10 +102,14 @@ export function AuthPage({ mode }: AuthPageProps) {
       setIdentified(res);
 
       if (res.isPro && res.isClient) {
+        void import('../features/painel/PainelPage');
+        void import('../features/cliente/ClienteAreaPage');
         setShowRolePickerModal(true);
       } else if (res.isPro) {
+        void import('../features/painel/PainelPage');
         setSelectedRole('pro');
       } else if (res.isClient) {
+        void import('../features/cliente/ClienteAreaPage');
         setSelectedRole('client');
       } else {
         setNotFoundNotice(true);
@@ -146,6 +151,7 @@ export function AuthPage({ mode }: AuthPageProps) {
       } else {
         const result = await loginPro({ whatsapp, senha });
         setToken(result.token);
+        saveCachedProProfile(result.profissional);
         navigate(result.profissional.onboardingConcluido ? '/painel' : '/onboarding');
       }
     } catch (err) {

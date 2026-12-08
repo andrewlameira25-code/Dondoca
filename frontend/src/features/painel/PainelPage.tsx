@@ -39,11 +39,13 @@ import {
   fetchProBookings,
   fetchProReviews,
   fetchProSystemMeta,
+  getCachedProProfile,
   getToken,
   ProBookingItem,
   ProReviewItem,
   ProSystemMeta,
   rescheduleProBooking,
+  saveCachedProProfile,
   updateProBookingStatus
 } from '../../lib/api';
 import { Profissional } from '../../types/profile';
@@ -153,8 +155,8 @@ const PAINEL_TOUR_STEPS: TourStep[] = [
 export function PainelPage() {
   const navigate = useNavigate();
   const [aba, setAba] = useState<AbaPainel>('hoje');
-  const [pro, setPro] = useState<Profissional | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [pro, setPro] = useState<Profissional | null>(() => getCachedProProfile());
+  const [loading, setLoading] = useState(() => !getCachedProProfile());
   const [tourOpen, setTourOpen] = useState(false);
 
   const ontemYMD = useMemo(() => getBelemYMD(-1), []);
@@ -223,6 +225,7 @@ export function PainelPage() {
       .then(([{ profissional }]) => {
         if (!active) return;
         setPro(profissional);
+        saveCachedProProfile(profissional);
         // Carrega clientes e bloqueios em background sem travar o Skeleton
         void Promise.all([loadClientes(), loadBloqueios()]).catch(() => undefined);
       })

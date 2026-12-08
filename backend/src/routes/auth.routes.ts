@@ -190,7 +190,8 @@ authRouter.post('/login', async (req, res, next) => {
 
     const whatsapp = normalizeWhatsappBR(parsed.data.whatsapp);
     const profissional = await ProfissionalModel.findOne({ whatsapp })
-      .select('+senhaHash -portfolio -capaUrl');
+      .select('+senhaHash -portfolio -capaUrl -fotoUrl')
+      .lean();
 
     if (!profissional) {
       res.status(401).json({
@@ -209,9 +210,9 @@ authRouter.post('/login', async (req, res, next) => {
       return;
     }
 
-    const token = signToken(profissional.id);
-    const profileObj = profissional.toObject();
-    delete (profileObj as { senhaHash?: string }).senhaHash;
+    const token = signToken(String(profissional._id));
+    const profileObj = { ...profissional } as Record<string, unknown>;
+    delete profileObj.senhaHash;
 
     res.json({
       token,

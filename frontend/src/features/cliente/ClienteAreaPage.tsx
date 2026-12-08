@@ -23,6 +23,7 @@ import {
   fetchClientBookings,
   fetchClientMe,
   fetchClientStores,
+  getCachedClientProfile,
   getClientToken,
   loginClientAccount,
   registerClientAccount,
@@ -97,8 +98,10 @@ export function ClienteAreaPage() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const [cliente, setCliente] = useState<ClientProfile | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [cliente, setCliente] = useState<ClientProfile | null>(() => getCachedClientProfile());
+  const [checkingSession, setCheckingSession] = useState(
+    () => Boolean(getClientToken()) && !getCachedClientProfile()
+  );
   const [tab, setTab] = useState<ClientTab>('proximos');
   const [proximos, setProximos] = useState<ClientBookingItem[]>([]);
   const [historico, setHistorico] = useState<ClientBookingItem[]>([]);
@@ -117,10 +120,9 @@ export function ClienteAreaPage() {
       return;
     }
 
-    fetchClientMe()
-      .then(async ({ cliente: me }) => {
+    Promise.all([fetchClientMe(), loadClientDashboard()])
+      .then(([{ cliente: me }]) => {
         setCliente(me);
-        await loadClientDashboard();
       })
       .catch(() => {
         clearClientSession();

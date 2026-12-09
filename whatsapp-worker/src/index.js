@@ -203,7 +203,7 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 
 // Health check público (sem chave)
-app.get('/', (_req, res) => {
+app.get(['/', '/health'], (_req, res) => {
   const list = Array.from(instances.values()).map((i) => ({
     instanceName: i.instanceName,
     state: i.state,

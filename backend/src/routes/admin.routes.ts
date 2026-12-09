@@ -70,7 +70,7 @@ async function checkWhatsappWorkerHealth(): Promise<{ online: boolean; url: stri
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(`${baseUrl}/health`, {
+    const res = await fetch(`${baseUrl}/`, {
       method: 'GET',
       headers: {
         'ngrok-skip-browser-warning': '1',

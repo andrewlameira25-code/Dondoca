@@ -12,6 +12,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { CategoriaProfissional } from '../../data/categorias';
+import {
+  DEFAULT_PUBLIC_SYSTEM_CONFIG,
+  fetchPublicSystemConfig,
+  formatSubscriptionPriceBRL,
+  PublicSystemConfig
+} from '../../lib/api';
 import { getSupportWhatsappUrl, SUPPORT_WHATSAPP_DISPLAY } from '../../lib/support';
 import { ComparativoCadernoVsDondoca } from './ComparativoCadernoVsDondoca';
 import { FaqManicure } from './FaqManicure';
@@ -24,6 +30,16 @@ export function LandingPage() {
   const [categoriaPreview, setCategoriaPreview] = useState<CategoriaProfissional>('manicure');
   const [nomeEspacoPreview, setNomeEspacoPreview] = useState('');
   const [mostrarBarraMobile, setMostrarBarraMobile] = useState(false);
+  const [sysCfg, setSysCfg] = useState<PublicSystemConfig>(DEFAULT_PUBLIC_SYSTEM_CONFIG);
+
+  useEffect(() => {
+    fetchPublicSystemConfig()
+      .then((data) => setSysCfg(data))
+      .catch(() => undefined);
+  }, []);
+
+  const precoFormatado = formatSubscriptionPriceBRL(sysCfg.precoAssinaturaCentavos);
+  const diasTrial = sysCfg.diasTrial;
 
   useEffect(() => {
     function onScroll() {
@@ -95,7 +111,7 @@ export function LandingPage() {
               massoterapia: tenha sua página própria, app instalável no celular (PWA), lembretes
               pelo seu WhatsApp, QR Code Pix com valor preenchido e avaliações reais.{' '}
               <strong className="font-semibold text-[#1F1918]">
-                14 dias grátis, depois R$ 10/mês fixo.
+                {diasTrial} dias grátis, depois {precoFormatado}/mês fixo.
               </strong>
             </p>
 
@@ -254,7 +270,7 @@ export function LandingPage() {
                     Preço justo de verdade
                   </span>
                   <h2 id="titulo-preco" className="dondoca-titulo text-3xl font-bold sm:text-4xl">
-                    14 dias grátis. Depois, R$ 10 por mês e nada mais.
+                    {diasTrial} dias grátis. Depois, {precoFormatado} por mês e nada mais.
                   </h2>
                   <p className="text-sm text-[#D6CBC4] sm:text-base">
                     Outros apps cobram R$ 80 a R$ 150 por mês ou mordem comissão em cada atendimento
@@ -276,11 +292,13 @@ export function LandingPage() {
 
             <div className="rounded-2xl bg-white p-6 text-[#1F1918] lg:col-span-5">
               <div className="flex items-baseline gap-1.5">
-                <span className="dondoca-titulo text-4xl font-bold text-[#B81D4E]">R$ 10</span>
+                <span className="dondoca-titulo text-4xl font-bold text-[#B81D4E]">
+                  {precoFormatado}
+                </span>
                 <span className="text-sm font-medium text-[#635652]">/mês no Pix ou Cartão</span>
               </div>
               <p className="mt-1 text-xs text-[#635652]">
-                Comece hoje com 14 dias grátis sem cartão. Liberação automática.
+                Comece hoje com {diasTrial} dias grátis sem cartão. Liberação automática.
               </p>
 
               <ul className="mt-4 space-y-2 text-xs font-medium text-[#1F1918]">
@@ -302,7 +320,7 @@ export function LandingPage() {
                 to={cadastroComEspaco}
                 className="dondoca-cta-primario mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-semibold"
               >
-                Começar meus 14 dias grátis
+                Começar meus {diasTrial} dias grátis
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -310,7 +328,7 @@ export function LandingPage() {
         </section>
 
         {/* FAQ ACESSÍVEL */}
-        <FaqManicure />
+        <FaqManicure precoFormatado={precoFormatado} diasTrial={diasTrial} />
       </main>
 
       <footer className="mx-auto mt-16 max-w-5xl space-y-3 border-t border-[#EAE2DA] px-4 pt-6 text-center text-xs text-[#635652] sm:px-6">
@@ -344,7 +362,7 @@ export function LandingPage() {
             to={cadastroComEspaco}
             className="dondoca-cta-primario flex w-full items-center justify-center gap-2 py-3 text-sm font-semibold"
           >
-            Criar minha página grátis (14 dias)
+            Criar minha página grátis ({diasTrial} dias)
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

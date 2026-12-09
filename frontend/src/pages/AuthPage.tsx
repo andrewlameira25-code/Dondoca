@@ -7,8 +7,12 @@ import '../features/landing/landing.css';
 import {
   ApiError,
   confirmProPasswordReset,
+  DEFAULT_PUBLIC_SYSTEM_CONFIG,
+  fetchPublicSystemConfig,
+  formatSubscriptionPriceBRL,
   identifyAccountByWhatsapp,
   loginPro,
+  PublicSystemConfig,
   registerPro,
   requestProPasswordReset,
   saveCachedProProfile,
@@ -54,11 +58,18 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [loading, setLoading] = useState(false);
   const [slowNotice, setSlowNotice] = useState(false);
   const [error, setError] = useState('');
+  const [sysCfg, setSysCfg] = useState<PublicSystemConfig>(DEFAULT_PUBLIC_SYSTEM_CONFIG);
 
-  // Acorda o servidor Render silenciosamente enquanto a usuária digita o telefone
+  // Acorda o servidor Render silenciosamente e busca preço/trial atuais configurados no /admin
   useEffect(() => {
     warmupApi();
+    fetchPublicSystemConfig()
+      .then((data) => setSysCfg(data))
+      .catch(() => undefined);
   }, []);
+
+  const precoFormatado = formatSubscriptionPriceBRL(sysCfg.precoAssinaturaCentavos);
+  const diasTrial = sysCfg.diasTrial;
 
   useEffect(() => {
     if (!loading) {
@@ -181,7 +192,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           </h1>
           <p className="text-sm text-[#635652]">
             {isRegister
-              ? '14 dias grátis sem cartão. Depois R$ 10/mês fixo, zero comissão.'
+              ? `${diasTrial} dias grátis sem cartão. Depois ${precoFormatado}/mês fixo, zero comissão.`
               : 'Digite seu WhatsApp — reconhecemos automaticamente se você é Cliente ou Empreendedora.'}
           </p>
         </header>
@@ -198,7 +209,7 @@ export function AuthPage({ mode }: AuthPageProps) {
 
           {isRegister && refSlug && (
             <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] px-3 py-2 text-xs font-semibold text-[#177245]">
-              🎁 Convite especial ativo! Você começa com 14 dias grátis e ajuda quem te indicou.
+              🎁 Convite especial ativo! Você começa com {diasTrial} dias grátis e ajuda quem te indicou.
             </div>
           )}
 
@@ -386,7 +397,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             {loading
               ? 'Aguarde...'
               : isRegister
-                ? 'Começar 14 dias grátis'
+                ? `Começar ${diasTrial} dias grátis`
                 : !selectedRole
                   ? 'Continuar'
                   : selectedRole === 'client'
@@ -583,7 +594,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             <>
               Ainda não tem página?{' '}
               <Link to="/cadastro" className="font-semibold text-[#B81D4E] hover:underline">
-                Criar grátis por 14 dias
+                Criar grátis por {diasTrial} dias
               </Link>
             </>
           )}

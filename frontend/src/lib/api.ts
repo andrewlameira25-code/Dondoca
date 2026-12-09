@@ -648,3 +648,28 @@ export async function updateProPausaAgenda(
     true
   );
 }
+
+
+export interface PublicSystemConfig {
+  precoAssinaturaCentavos: number;
+  diasTrial: number;
+  suporteWhatsapp: string;
+}
+
+export const DEFAULT_PUBLIC_SYSTEM_CONFIG: PublicSystemConfig = {
+  precoAssinaturaCentavos: 1000,
+  diasTrial: 14,
+  suporteWhatsapp: '5591987642600'
+};
+
+export function formatSubscriptionPriceBRL(centavos: number): string {
+  const reais = centavos / 100;
+  if (centavos % 100 === 0) {
+    return `R$ ${reais.toFixed(0)}`;
+  }
+  return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export async function fetchPublicSystemConfig(): Promise<PublicSystemConfig> {
+  return request('/public/config', { method: 'GET' });
+}

@@ -84,3 +84,7 @@ Formato: JSON (`Content-Type: application/json`)
 
 ## Login Unificado (`/api/auth/identify`)
 - `POST /api/auth/identify` *(público, com rate limit 30 req/15 min)*: recebe `{ whatsapp }`, normaliza para `55...` e retorna `{ isPro: boolean, isClient: boolean }` sem expor dados pessoais. Usado em `/entrar` para reconhecer automaticamente se é Cliente, Empreendedora ou abrir o modal de escolha quando possuir ambos os perfis.
+
+
+## Configurações Públicas em Tempo Real (`/api/public/config`)
+- `GET /api/public/config` *(público)*: retorna `{ precoAssinaturaCentavos, diasTrial, suporteWhatsapp }` direto da coleção `system_config` configurada pelo Super Admin, atualizando automaticamente a Página de Vendas Raiz (`/`), o FAQ e o Cadastro (`/cadastro`).

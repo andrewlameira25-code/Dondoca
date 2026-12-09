@@ -10,6 +10,7 @@ import { BloqueioAgendaModel } from '../models/BloqueioAgenda';
 import { ClienteModel } from '../models/Cliente';
 import { ContaClienteModel } from '../models/ContaCliente';
 import { getDefaultPaginaConfig, ProfissionalModel } from '../models/Profissional';
+import { getSystemConfig } from '../models/SystemConfig';
 import { confirmSubscriptionPayment } from '../services/infinitepay.service';
 import { isPushConfigured, sendPushToPro } from '../services/push.service';
 import {
@@ -29,6 +30,19 @@ publicRouter.get('/push/vapid-key', (_req, res) => {
     enabled: isPushConfigured(),
     publicKey: env.VAPID_PUBLIC_KEY.trim() || null
   });
+});
+
+publicRouter.get('/config', async (_req, res, next) => {
+  try {
+    const cfg = await getSystemConfig();
+    res.json({
+      precoAssinaturaCentavos: cfg.precoAssinaturaCentavos,
+      diasTrial: cfg.diasTrial,
+      suporteWhatsapp: cfg.suporteWhatsapp
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;

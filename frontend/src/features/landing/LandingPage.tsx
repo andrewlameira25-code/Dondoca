@@ -161,7 +161,11 @@ export function LandingPage() {
         <VitrineCategoriasVisual />
 
         {/* SIMULADOR DE PREJUÍZO COM FALTAS (ROI IMEDIATO) */}
-        <SimuladorPerdaFaltas />
+        <SimuladorPerdaFaltas
+          precoCentavos={sysCfg.precoAssinaturaCentavos}
+          precoFormatado={precoFormatado}
+          diasTrial={diasTrial}
+        />
 
         {/* COMO FUNCIONA — BENTO ASSIMÉTRICO */}
         <section aria-labelledby="titulo-recursos" className="space-y-6">

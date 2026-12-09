@@ -6,13 +6,24 @@ function formatarReais(valor: number): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 }
 
-export function SimuladorPerdaFaltas() {
+interface SimuladorPerdaFaltasProps {
+  precoCentavos?: number;
+  precoFormatado?: string;
+  diasTrial?: number;
+}
+
+export function SimuladorPerdaFaltas({
+  precoCentavos = 1000,
+  precoFormatado = 'R$ 10',
+  diasTrial = 14
+}: SimuladorPerdaFaltasProps) {
   const [faltasPorSemana, setFaltasPorSemana] = useState(2);
   const [valorMedioAtendimento, setValorMedioAtendimento] = useState(50);
 
-  // 4 semanas por mês; o plano custa R$ 10 fixo
+  // 4 semanas por mês; calcula o ROI dinâmico usando o preço real configurado no /admin
+  const precoMensal = Math.max(1, precoCentavos / 100);
   const prejuizoMensal = faltasPorSemana * valorMedioAtendimento * 4;
-  const retornoSobreAssinatura = Math.max(1, Math.round(prejuizoMensal / 10));
+  const retornoSobreAssinatura = Math.max(1, Math.round(prejuizoMensal / precoMensal));
 
   return (
     <section
@@ -91,8 +102,9 @@ export function SimuladorPerdaFaltas() {
               {formatarReais(prejuizoMensal)}
             </p>
             <p className="mt-2 text-xs text-[#D6CBC4]">
-              O Dondocca custa <strong className="text-white">R$ 10/mês fixo</strong> — menos de 1
-              esmalte, para proteger até{' '}
+              O Dondocca custa{' '}
+              <strong className="text-white">{precoFormatado}/mês fixo</strong> — menos que 1 único
+              atendimento, para proteger até{' '}
               <strong className="text-white">{retornoSobreAssinatura}x</strong> esse valor na sua
               agenda.
             </p>
@@ -102,7 +114,7 @@ export function SimuladorPerdaFaltas() {
             to="/cadastro"
             className="dondoca-cta-primario inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm font-semibold"
           >
-            Proteger minha agenda (14 dias grátis)
+            Proteger minha agenda ({diasTrial} dias grátis)
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>

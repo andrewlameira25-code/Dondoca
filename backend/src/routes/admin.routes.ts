@@ -72,7 +72,10 @@ async function checkWhatsappWorkerHealth(): Promise<{ online: boolean; url: stri
     const timer = setTimeout(() => controller.abort(), 3500);
     const res = await fetch(`${baseUrl}/health`, {
       method: 'GET',
-      headers: { 'ngrok-skip-browser-warning': '1' },
+      headers: {
+        'ngrok-skip-browser-warning': '1',
+        ...(env.EVOLUTION_API_KEY.trim() ? { apikey: env.EVOLUTION_API_KEY.trim() } : {})
+      },
       signal: controller.signal
     });
     clearTimeout(timer);

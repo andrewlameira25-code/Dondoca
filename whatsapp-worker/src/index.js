@@ -4,6 +4,7 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore,
   useMultiFileAuthState
 } from '@whiskeysockets/baileys';
 import express from 'express';
@@ -73,7 +74,8 @@ async function startInstance(rawName, options = {}) {
   fs.mkdirSync(sessionDir, { recursive: true });
 
   const { state: authState, saveCreds } = await useMultiFileAuthState(sessionDir);
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1015901307] }));
+  const latestVersion = await fetchLatestBaileysVersion().catch(() => null);
+  const version = latestVersion?.version;
 
   const entry = {
     instanceName,
@@ -96,8 +98,11 @@ async function startInstance(rawName, options = {}) {
   entry.startingPromise = readyPromise;
 
   const sock = makeWASocket({
-    version,
-    auth: authState,
+    ...(version ? { version } : {}),
+    auth: {
+      creds: authState.creds,
+      keys: makeCacheableSignalKeyStore(authState.keys, logger)
+    },
     logger,
     browser: Browsers.ubuntu('Dondocca'),
     printQRInTerminal: false,
@@ -394,9 +399,14 @@ app.post('/message/sendText/:instanceName', async (req, res) => {
       resolvedJid
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Falha ao enviar mensagem.';
-    console.error(`[Worker:ERROR] sendText falhou:`, msg);
-    res.status(500).json({ message: msg });
+    const rawMsg = err instanceof Error ? err.message : 'Falha ao enviar mensagem.';
+    const statusCode = err?.output?.statusCode;
+    console.error(`[Worker:ERROR] sendText falhou (code=${statusCode ?? 'n/a'}):`, rawMsg);
+    const friendlyMsg =
+      rawMsg === 'bad-request' || statusCode === 400
+        ? 'O WhatsApp recusou o envio (sessão desatualizada). Clique em Desconectar e leia o QR Code novamente para renovar a conexão.'
+        : rawMsg;
+    res.status(500).json({ message: friendlyMsg });
   }
 });
 

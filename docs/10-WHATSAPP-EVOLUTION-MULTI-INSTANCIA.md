@@ -106,3 +106,7 @@ Para manter o WhatsApp Worker (`porta 8080`) e o Tunnel Ngrok fixo rodando **sem
 - **Parar processos:** execute `parar-whatsapp-dondocca.bat` (encerra Worker loop, processo da porta `8080` e Ngrok/Cloudflared com segurança).
 - **Subir automaticamente ao ligar o PC (opcional):** execute `ativar-inicio-automatico-windows.bat` para criar o atalho em `Startup` do Windows.
 - **Proteções:** evita abrir instâncias duplicadas caso a porta `8080` ou o `ngrok` já estejam ativos; reinicia o Worker automaticamente em 5s em caso de queda.
+
+## 9. Motor Baileys v7 (`@whiskeysockets/baileys ^7.2.0`)
+- Atualizado para `v7.2.0` com `makeCacheableSignalKeyStore` para suporte completo ao protocolo **LID** do WhatsApp Multi-Device (`lid-mapping`, `device-list`, `tctoken`), eliminando erros `bad-request` em instâncias recém-conectadas.
+- Caso uma sessão antiga retorne erro `400 / bad-request`, o worker devolve mensagem orientando a empreendedora a clicar em **Desconectar** e ler o QR Code novamente para renovar as chaves no formato v7.

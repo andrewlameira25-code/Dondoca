@@ -57,31 +57,33 @@ export function LandingPage() {
     <div className="dondoca-landing min-h-screen pb-24 sm:pb-16">
       {/* Navegação enxuta (1 nível) */}
       <header className="sticky top-0 z-30 border-b border-[#EAE2DA]/80 bg-[#FAF7F4]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link to="/" className="dondoca-foco flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#B81D4E] text-sm font-bold text-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-3.5">
+          <Link to="/" className="dondoca-foco flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#B81D4E] text-xs font-bold text-white sm:h-8 sm:w-8 sm:text-sm">
               D
             </span>
-            <span className="dondoca-titulo text-xl font-bold text-[#1F1918]">Dondocca</span>
+            <span className="dondoca-titulo truncate text-base font-bold text-[#1F1918] sm:text-xl">
+              Dondocca
+            </span>
           </Link>
 
-          <nav aria-label="Acesso rápido" className="flex items-center gap-2 sm:gap-3">
+          <nav aria-label="Acesso rápido" className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <ThemeToggleButton />
             <Link
               to="/cliente"
-              className="text-xs font-semibold text-[#635652] hover:text-[#B81D4E]"
+              className="hidden text-xs font-semibold text-[#635652] hover:text-[#B81D4E] sm:inline-block"
             >
               Meus horários
             </Link>
             <Link
               to="/entrar"
-              className="dondoca-cta-secundario px-3 py-2 text-xs font-semibold sm:px-3.5 sm:text-sm"
+              className="dondoca-cta-secundario px-2.5 py-1.5 text-xs font-semibold sm:px-3.5 sm:py-2 sm:text-sm"
             >
               Entrar
             </Link>
             <Link
               to={cadastroComEspaco}
-              className="dondoca-cta-primario px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm"
+              className="dondoca-cta-primario px-2.5 py-1.5 text-xs font-semibold sm:px-4 sm:py-2 sm:text-sm"
             >
               Testar grátis
             </Link>

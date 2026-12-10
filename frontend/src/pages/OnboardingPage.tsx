@@ -309,40 +309,42 @@ export function OnboardingPage() {
   return (
     <div className="dondoca-landing min-h-screen pb-14">
       <header className="sticky top-0 z-20 border-b border-[#EAE2DA] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-3 sm:py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {pro.onboardingConcluido ? (
               <Link
                 to="/painel"
                 aria-label="Voltar ao painel"
-                className="rounded-lg border border-[#EAE2DA] p-1.5 text-[#635652] hover:bg-[#FAF7F4]"
+                className="shrink-0 rounded-lg border border-[#EAE2DA] p-1.5 text-[#635652] hover:bg-[#FAF7F4]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             ) : (
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#B81D4E] text-xs font-bold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#B81D4E] text-xs font-bold text-white">
                 D
               </span>
             )}
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
                 {pro.nomeFantasia}
               </p>
-              <h1 className="dondoca-titulo text-base font-bold text-[#1F1918]">
+              <h1 className="dondoca-titulo truncate text-sm font-bold text-[#1F1918] sm:text-base">
                 Configurar sua página
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <ThemeToggleButton />
             <button
               type="button"
               onClick={() => setTourOpen(true)}
               aria-label="Abrir tour guiado"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] px-2.5 py-1.5 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4]"
+              title="Tour guiado"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] p-2 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4] sm:px-2.5 sm:py-1.5"
             >
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> Tour
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Tour</span>
             </button>
             <button
               type="button"
@@ -350,9 +352,12 @@ export function OnboardingPage() {
                 clearToken();
                 navigate('/entrar');
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] px-2.5 py-1.5 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4]"
+              aria-label="Sair da conta"
+              title="Sair"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] p-2 text-xs font-medium text-[#635652] hover:bg-[#FAF7F4] sm:px-2.5 sm:py-1.5"
             >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sair
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Sair</span>
             </button>
           </div>
         </div>
@@ -565,7 +570,7 @@ export function OnboardingPage() {
               <label className="block text-xs font-bold text-[#1F1918]">
                 Intervalo de preparo/higienização entre clientes
               </label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {([0, 10, 15, 30] as const).map((min) => (
                   <button
                     key={min}
@@ -593,7 +598,7 @@ export function OnboardingPage() {
                   Depois desse prazo, o cancelamento bloqueia e direciona ela para o seu WhatsApp.
                 </p>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {([2, 6, 12, 24] as const).map((horas) => (
                   <button
                     key={horas}

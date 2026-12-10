@@ -210,31 +210,32 @@ export function AdminPage() {
   return (
     <div className="dondoca-landing min-h-screen pb-14">
       <header className="sticky top-0 z-20 border-b border-[#EAE2DA] bg-[#1F1918] text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#B81D4E] text-xs font-bold">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#B81D4E] text-xs font-bold">
               <Shield className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div>
-              <h1 className="dondoca-titulo text-base font-bold leading-tight">
+            <div className="min-w-0">
+              <h1 className="dondoca-titulo truncate text-sm font-bold leading-tight sm:text-base">
                 Super Admin Dondocca
               </h1>
-              <p className="text-[11px] text-[#D6CBC4]">
+              <p className="truncate text-[11px] text-[#D6CBC4]">
                 Gestão executiva, financeiro InfinitePay e configurações sem código
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggleButton variant="darkHeader" />
             <button
               type="button"
               onClick={() => void loadOverview()}
               disabled={loading}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+              aria-label="Atualizar dados"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 p-2 text-xs font-semibold hover:bg-white/20 sm:px-3 sm:py-1.5"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
+              <span className="hidden sm:inline">Atualizar</span>
             </button>
             <button
               type="button"
@@ -242,9 +243,11 @@ export function AdminPage() {
                 clearAdminToken();
                 setAuthenticated(false);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+              aria-label="Sair do painel admin"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/10 p-2 text-xs font-semibold hover:bg-white/20 sm:px-3 sm:py-1.5"
             >
-              <LogOut className="h-3.5 w-3.5" /> Sair
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sair</span>
             </button>
           </div>
         </div>

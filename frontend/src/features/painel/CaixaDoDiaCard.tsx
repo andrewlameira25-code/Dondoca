@@ -70,18 +70,18 @@ export function CaixaDoDiaCard({ caixa }: CaixaDoDiaCardProps) {
 
       {aba === 'hoje' ? (
         <>
-          <div className="flex items-start justify-between gap-3">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
               <span className="text-xs text-[#D6CBC4]">
                 Recebido no dia ({caixa.totalConcluidos}{' '}
                 {caixa.totalConcluidos === 1 ? 'atendimento' : 'atendimentos'})
               </span>
-              <p className="dondoca-titulo mt-1 text-3xl font-bold text-white">
+              <p className="dondoca-titulo mt-1 text-2xl font-bold text-white sm:text-3xl">
                 {formatarReais(total)}
               </p>
             </div>
 
-            <div className="rounded-xl bg-white/10 px-3 py-2 text-right">
+            <div className="shrink-0 rounded-xl bg-white/10 px-3 py-2 text-right">
               <p className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-[#D6CBC4]">
                 <TrendingUp className="h-3 w-3 text-[#6EE7B7]" aria-hidden="true" />A receber
               </p>

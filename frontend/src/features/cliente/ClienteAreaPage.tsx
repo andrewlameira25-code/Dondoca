@@ -427,32 +427,39 @@ export function ClienteAreaPage() {
   return (
     <div className="dondoca-landing min-h-screen pb-24">
       <header className="sticky top-0 z-20 border-b border-[#EAE2DA] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3.5">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3 sm:py-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
               Área da Cliente • Dondocca
             </p>
-            <h1 className="dondoca-titulo text-lg font-bold text-[#1F1918]">Olá, {primeiroNome}</h1>
+            <h1 className="dondoca-titulo truncate text-base font-bold text-[#1F1918] sm:text-lg">
+              Olá, {primeiroNome}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <ThemeToggleButton />
             <button
               type="button"
               onClick={() => setTourOpen(true)}
               aria-label="Abrir tour guiado"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#635652] hover:bg-[#FAF7F4]"
+              title="Tour guiado"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white p-2 text-xs font-semibold text-[#635652] hover:bg-[#FAF7F4] sm:px-2.5 sm:py-1.5"
             >
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" /> Tour
+              <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Tour</span>
             </button>
             <a
               href={getSupportWhatsappUrl('duvida_cliente', cliente.whatsapp)}
               data-tour="cliente-suporte"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] px-2.5 py-1.5 text-xs font-semibold text-[#177245]"
+              aria-label="Suporte no WhatsApp"
+              title="Suporte"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] p-2 text-xs font-semibold text-[#177245] sm:px-2.5 sm:py-1.5"
             >
-              <Headphones className="h-3.5 w-3.5" aria-hidden="true" /> Suporte
+              <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Suporte</span>
             </a>
             <button
               type="button"
@@ -462,6 +469,7 @@ export function ClienteAreaPage() {
                 setPin('');
               }}
               aria-label="Sair"
+              title="Sair"
               className="rounded-lg border border-[#EAE2DA] p-2 text-[#635652] hover:bg-[#FAF7F4]"
             >
               <LogOut className="h-4 w-4" />

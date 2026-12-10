@@ -337,7 +337,7 @@ export function PublicProfilePage() {
     if (bloco === 'servicos') {
       return (
         <section key={bloco} className="dondoca-card-editorial space-y-3.5 p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1">
             <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Serviços</h2>
             <span className="text-[11px] font-medium text-[#635652]">
               Escolha 1 ou monte um combo
@@ -361,16 +361,18 @@ export function PublicProfilePage() {
                         : 'border-[#EAE2DA] bg-[#FAF7F4] hover:border-[#C98A5B]'
                     }`}
                   >
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-[#1F1918]">{servico.nome}</p>
-                      <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#635652]">
-                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                        {formatDuration(servico.duracaoMin)} •{' '}
-                        <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#635652]">
+                        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {formatDuration(servico.duracaoMin)} •{' '}
+                          <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
+                        </span>
                       </p>
-                      {servico.sinalPixValor && servico.sinalPixValor > 0 && profile.temChavePix && (
+                      {(servico.sinalPixValor ?? 0) > 0 && profile.temChavePix && (
                         <p className="mt-1 inline-block rounded-full bg-[#EBF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#177245]">
-                          Sinal Pix: {formatCurrency(servico.sinalPixValor)}
+                          Sinal Pix: {formatCurrency(servico.sinalPixValor || 0)}
                         </p>
                       )}
                     </div>
@@ -908,7 +910,7 @@ export function PublicProfilePage() {
                   2. Horários disponíveis
                 </label>
                 {loadingSlots ? (
-                  <div className="grid grid-cols-4 gap-2 animate-pulse">
+                  <div className="grid grid-cols-3 gap-2 animate-pulse sm:grid-cols-4">
                     {[1, 2, 3, 4].map((n) => (
                       <div key={n} className="h-9 rounded-xl bg-[#EAE2DA]" />
                     ))}
@@ -918,7 +920,7 @@ export function PublicProfilePage() {
                     Nenhum horário livre nesta data. Tente outro dia acima.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                     {slots.map((slot) => {
                       const active = slot.hora === selectedHora;
                       return (
@@ -1045,11 +1047,9 @@ export function PublicProfilePage() {
                     </div>
                   ))}
 
-                  {selectedService.sinalPixValor &&
-                    selectedService.sinalPixValor > 0 &&
-                    profile.temChavePix && (
+                  {(selectedService.sinalPixValor ?? 0) > 0 && profile.temChavePix && (
                       <div className="rounded-xl border border-[#CBEAD7] bg-[#EBF7F0] p-3 text-xs text-[#177245]">
-                        Este serviço solicita <strong>sinal via Pix de {formatCurrency(selectedService.sinalPixValor)}</strong>{' '}
+                        Este serviço solicita <strong>sinal via Pix de {formatCurrency(selectedService.sinalPixValor || 0)}</strong>{' '}
                         direto para {profile.nomeFantasia} na próxima tela.
                       </div>
                     )}

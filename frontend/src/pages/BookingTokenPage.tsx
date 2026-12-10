@@ -429,7 +429,7 @@ export function BookingTokenPage() {
                         Nenhum horário livre nesta data. Tente outro dia.
                       </p>
                     ) : (
-                      <div className="grid grid-cols-4 gap-1.5">
+                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
                         {rescheduleSlots.map((slot) => (
                           <button
                             key={slot.hora}

@@ -83,7 +83,7 @@ export function GuidedTour({ tourKey, steps, forceOpen = false, onFinish }: Guid
       role="dialog"
       aria-modal="false"
       aria-label="Tour guiado"
-      className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-2xl border border-[#B81D4E]/30 bg-white p-4 shadow-2xl"
+      className="fixed bottom-20 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-2xl border border-[#B81D4E]/30 bg-white p-4 shadow-2xl sm:bottom-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">

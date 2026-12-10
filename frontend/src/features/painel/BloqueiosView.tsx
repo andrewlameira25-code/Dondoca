@@ -64,8 +64,8 @@ export function BloqueiosView({ defaultDate, bloqueios, onCreate, onDelete }: Bl
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="bloq-data" className="mb-1 block text-[11px] font-semibold text-[#635652]">
               Data
             </label>

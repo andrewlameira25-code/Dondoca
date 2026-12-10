@@ -325,121 +325,131 @@ export function PainelPage() {
     <div className="dondoca-landing min-h-screen pb-24 lg:pb-12">
       {/* Topo responsivo */}
       <header className="sticky top-0 z-30 border-b border-[#EAE2DA] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+        <div className="mx-auto max-w-5xl px-3 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#B81D4E] text-xs font-bold text-white">
                 D
               </span>
-              <h1 className="dondoca-titulo truncate text-lg font-bold text-[#1F1918]">
-                {getSaudacaoBelem()}, {primeiroNome}
-              </h1>
-              {diasRestantesTrial !== null && (
-                <span className="hidden rounded-full bg-[#FDF1F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#B81D4E] sm:inline-block">
-                  Trial: {diasRestantesTrial}d grátis
-                </span>
-              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <h1 className="dondoca-titulo truncate text-base font-bold text-[#1F1918] sm:text-lg">
+                    {getSaudacaoBelem()}, {primeiroNome}
+                  </h1>
+                  {diasRestantesTrial !== null && (
+                    <span className="hidden shrink-0 rounded-full bg-[#FDF1F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#B81D4E] sm:inline-block">
+                      Trial: {diasRestantesTrial}d grátis
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-            <div data-tour="painel-link" className="mt-0.5 flex items-center gap-3 text-xs text-[#635652]">
+
+            {/* Navegação desktop integrada no topo */}
+            <nav aria-label="Seções do painel" className="hidden items-center gap-1 lg:flex">
+              {(
+                [
+                  { id: 'hoje', label: 'Hoje', icon: CalendarDays },
+                  { id: 'detalhes', label: 'Detalhes', icon: LayoutGrid },
+                  { id: 'clientes', label: 'Clientes', icon: Users },
+                  { id: 'bloqueios', label: 'Bloqueios', icon: Ban }
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setAba(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    aba === id
+                      ? 'bg-[#1F1918] text-white'
+                      : 'text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              <Link
+                to="/painel/whatsapp"
+                data-tour="painel-zap"
+                aria-label="Conectar meu WhatsApp"
+                title="Meu WhatsApp (lembretes automáticos)"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white p-1.5 text-xs font-semibold text-[#1F1918] hover:bg-[#FAF7F4] sm:px-2.5 sm:py-2"
+              >
+                <MessageCircle className="h-4 w-4 text-[#177245]" aria-hidden="true" />
+                <span className="hidden sm:inline">Meu Zap</span>
+              </Link>
+              <ThemeToggleButton />
+              <button
+                type="button"
+                onClick={() => setTourOpen(true)}
+                aria-label="Abrir tour guiado"
+                title="Tour guiado"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white p-1.5 text-xs font-semibold text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918] sm:px-2.5 sm:py-2"
+              >
+                <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden md:inline">Tour</span>
+              </button>
+              <a
+                href={getSupportWhatsappUrl('duvida_pro', pro.whatsapp)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Falar com o Suporte no WhatsApp"
+                title="Suporte Dondocca"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] p-1.5 text-xs font-semibold text-[#177245] hover:bg-[#D7F0E1] sm:px-2.5 sm:py-2"
+              >
+                <Headphones className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Suporte</span>
+              </a>
+              <Link
+                to="/onboarding"
+                aria-label="Configurar serviços e horários"
+                title="Serviços e horários"
+                className="rounded-lg border border-[#EAE2DA] p-1.5 text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918] sm:p-2"
+              >
+                <Settings className="h-4 w-4" />
+              </Link>
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard.writeText(publicUrl);
-                  localStorage.setItem('dondocca_divulgou_link', '1');
-                  showToast('Link da sua página copiado!');
+                  clearToken();
+                  navigate('/entrar');
                 }}
-                className="inline-flex items-center gap-1 font-semibold text-[#B81D4E] hover:underline"
+                aria-label="Sair da conta"
+                title="Sair"
+                className="rounded-lg border border-[#EAE2DA] p-1.5 text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918] sm:p-2"
               >
-                <Copy className="h-3 w-3" aria-hidden="true" /> /m/{pro.slug}
+                <LogOut className="h-4 w-4" />
               </button>
-              <Link
-                to={`/m/${pro.slug}`}
-                target="_blank"
-                className="inline-flex items-center gap-1 hover:text-[#1F1918]"
-              >
-                <ExternalLink className="h-3 w-3" aria-hidden="true" /> Ver página
-              </Link>
             </div>
           </div>
 
-          {/* Navegação desktop integrada no topo */}
-          <nav aria-label="Seções do painel" className="hidden items-center gap-1 lg:flex">
-            {(
-              [
-                { id: 'hoje', label: 'Hoje', icon: CalendarDays },
-                { id: 'detalhes', label: 'Detalhes', icon: LayoutGrid },
-                { id: 'clientes', label: 'Clientes', icon: Users },
-                { id: 'bloqueios', label: 'Bloqueios', icon: Ban }
-              ] as const
-            ).map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setAba(id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                  aba === id
-                    ? 'bg-[#1F1918] text-white'
-                    : 'text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918]'
-                }`}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" /> {label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-1.5">
-            <Link
-              to="/painel/whatsapp"
-              data-tour="painel-zap"
-              aria-label="Conectar meu WhatsApp"
-              title="Meu WhatsApp (lembretes automáticos)"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-xs font-semibold text-[#1F1918] hover:bg-[#FAF7F4]"
-            >
-              <MessageCircle className="h-4 w-4 text-[#177245]" aria-hidden="true" />
-              <span className="hidden sm:inline">Meu Zap</span>
-            </Link>
-            <ThemeToggleButton />
-            <button
-              type="button"
-              onClick={() => setTourOpen(true)}
-              aria-label="Abrir tour guiado"
-              title="Tour guiado"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-xs font-semibold text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918]"
-            >
-              <HelpCircle className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden md:inline">Tour</span>
-            </button>
-            <a
-              href={getSupportWhatsappUrl('duvida_pro', pro.whatsapp)}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Falar com o Suporte no WhatsApp"
-              title="Suporte Dondocca"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] px-2.5 py-2 text-xs font-semibold text-[#177245] hover:bg-[#D7F0E1]"
-            >
-              <Headphones className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Suporte</span>
-            </a>
-            <Link
-              to="/onboarding"
-              aria-label="Configurar serviços e horários"
-              title="Serviços e horários"
-              className="rounded-lg border border-[#EAE2DA] p-2 text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918]"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
+          {/* Linha dedicada para o link público da profissional: sempre visível e sem sobreposição */}
+          <div
+            data-tour="painel-link"
+            className="mt-2 flex items-center justify-between gap-2 border-t border-[#EAE2DA]/60 pt-2 text-xs text-[#635652] sm:mt-1.5 sm:justify-start sm:gap-4 sm:border-t-0 sm:pt-0 sm:pl-9"
+          >
             <button
               type="button"
               onClick={() => {
-                clearToken();
-                navigate('/entrar');
+                navigator.clipboard.writeText(publicUrl);
+                localStorage.setItem('dondocca_divulgou_link', '1');
+                showToast('Link da sua página copiado!');
               }}
-              aria-label="Sair da conta"
-              title="Sair"
-              className="rounded-lg border border-[#EAE2DA] p-2 text-[#635652] hover:bg-[#FAF7F4] hover:text-[#1F1918]"
+              className="inline-flex min-w-0 items-center gap-1 font-semibold text-[#B81D4E] hover:underline"
             >
-              <LogOut className="h-4 w-4" />
+              <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">/m/{pro.slug}</span>
             </button>
+            <Link
+              to={`/m/${pro.slug}`}
+              target="_blank"
+              className="inline-flex shrink-0 items-center gap-1 font-medium hover:text-[#1F1918]"
+            >
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" /> Ver página
+            </Link>
           </div>
         </div>
       </header>

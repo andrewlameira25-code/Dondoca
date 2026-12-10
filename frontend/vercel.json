@@ -1,6 +1,21 @@
 {
   "rewrites": [
     {
+      "source": "/m/:slug/og-image",
+      "destination": "https://dondoca.onrender.com/api/public/m/:slug/og-image"
+    },
+    {
+      "source": "/m/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterest|Googlebot).*"
+        }
+      ],
+      "destination": "https://dondoca.onrender.com/api/public/m/:slug/og"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

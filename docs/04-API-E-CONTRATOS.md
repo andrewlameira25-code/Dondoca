@@ -88,3 +88,7 @@ Formato: JSON (`Content-Type: application/json`)
 
 ## Configurações Públicas em Tempo Real (`/api/public/config`)
 - `GET /api/public/config` *(público)*: retorna `{ precoAssinaturaCentavos, diasTrial, suporteWhatsapp }` direto da coleção `system_config` configurada pelo Super Admin, atualizando automaticamente a Página de Vendas Raiz (`/`), o FAQ e o Cadastro (`/cadastro`).
+
+## Open Graph Dinâmico por Empreendedora (`/m/:slug`)
+- `GET /api/public/m/:slug/og` *(público, acionado por rewrite condicional na Vercel apenas para bots de preview como WhatsApp, Facebook, Instagram, Telegram, Twitter, LinkedIn e Discord)*: retorna HTML mínimo com `og:title` (`[Nome do Espaço] — Agende seu horário online`), `og:description` (bio ou serviços ativos + bairro, sem texto comercial do Dondocca) e `og:image` versionado (`?v=[hash]`). Suporta `slugsAnteriores`.
+- `GET /api/public/m/:slug/og-image` *(público, exposto também via rewrite em `/m/:slug/og-image` na Vercel)*: decodifica a `fotoUrl` (foto de perfil / logomarca) da empreendedora salva em base64 no MongoDB e devolve bytes HTTP reais (`image/jpeg`, `image/png` ou `image/webp`) com `Cache-Control` e `Cross-Origin-Resource-Policy: cross-origin`. Fallback automático: `capaUrl` → 1ª foto do `portfolio` → `/icon-512.png`.

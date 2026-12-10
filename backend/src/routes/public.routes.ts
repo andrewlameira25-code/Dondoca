@@ -78,6 +78,209 @@ const createBookingSchema = z
     message: 'Selecione ao menos um serviço.'
   });
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getProfileImageSource(prof: {
+  fotoUrl?: string;
+  capaUrl?: string;
+  portfolio?: { imagemUrl?: string }[];
+}): string | null {
+  const candidates = [
+    prof.fotoUrl,
+    prof.capaUrl,
+    prof.portfolio?.[0]?.imagemUrl
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+  return null;
+}
+
+function parseDataImageUrl(dataUrl: string): { mimeType: string; buffer: Buffer } | null {
+  const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const rawMime = match[1].toLowerCase();
+  const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+  if (buffer.length === 0) return null;
+  return { mimeType, buffer };
+}
+
+publicRouter.get('/m/:slug/og-image', async (req, res, next) => {
+  try {
+    const slug = slugify(req.params.slug);
+    const appPublicUrl = env.APP_PUBLIC_URL.replace(/\/+$/, '');
+    const fallbackUrl = `${appPublicUrl}/icon-512.png`;
+
+    const profissional =
+      (await ProfissionalModel.findOne({ slug })
+        .select('slug fotoUrl capaUrl portfolio statusAssinatura')
+        .lean()) ||
+      (await ProfissionalModel.findOne({ slugsAnteriores: slug })
+        .select('slug fotoUrl capaUrl portfolio statusAssinatura')
+        .lean());
+
+    if (!profissional || profissional.statusAssinatura === 'suspenso') {
+      res.redirect(302, fallbackUrl);
+      return;
+    }
+
+    const imageSource = getProfileImageSource(profissional);
+    if (!imageSource) {
+      res.redirect(302, fallbackUrl);
+      return;
+    }
+
+    if (/^https?:\/\//i.test(imageSource)) {
+      res.redirect(302, imageSource);
+      return;
+    }
+
+    const parsed = parseDataImageUrl(imageSource);
+    if (!parsed) {
+      res.redirect(302, fallbackUrl);
+      return;
+    }
+
+    res.setHeader('Content-Type', parsed.mimeType);
+    res.setHeader('Content-Length', String(parsed.buffer.length));
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.send(parsed.buffer);
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get('/m/:slug/og', async (req, res, next) => {
+  try {
+    const slug = slugify(req.params.slug);
+    const appPublicUrl = env.APP_PUBLIC_URL.replace(/\/+$/, '');
+
+    const profissional =
+      (await ProfissionalModel.findOne({ slug })
+        .select('slug nome nomeFantasia bio bairro fotoUrl capaUrl portfolio servicos statusAssinatura')
+        .lean()) ||
+      (await ProfissionalModel.findOne({ slugsAnteriores: slug })
+        .select('slug nome nomeFantasia bio bairro fotoUrl capaUrl portfolio servicos statusAssinatura')
+        .lean());
+
+    if (!profissional || profissional.statusAssinatura === 'suspenso') {
+      const defaultUrl = `${appPublicUrl}/m/${encodeURIComponent(slug)}`;
+      const defaultImage = `${appPublicUrl}/images/landing/celular-dondocca.jpg`;
+      const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dondocca — Agendamento Online</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Dondocca — Agendamento Online" />
+  <meta property="og:description" content="Agende seu horário online de forma rápida e prática." />
+  <meta property="og:url" content="${escapeHtml(defaultUrl)}" />
+  <meta property="og:image" content="${escapeHtml(defaultImage)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="${escapeHtml(defaultImage)}" />
+</head>
+<body></body>
+</html>`;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=120');
+      res.send(html);
+      return;
+    }
+
+    const canonicalSlug = profissional.slug;
+    const pageUrl = `${appPublicUrl}/m/${encodeURIComponent(canonicalSlug)}`;
+    const nomeEspaco = (profissional.nomeFantasia || profissional.nome || 'Agenda Online').trim();
+    const title = `${nomeEspaco} — Agende seu horário online`;
+
+    const servicosAtivos = (profissional.servicos || [])
+      .filter((s) => s.ativo)
+      .sort((a, b) => a.ordem - b.ordem)
+      .slice(0, 3)
+      .map((s) => s.nome.trim())
+      .filter(Boolean);
+
+    const bairro = (profissional.bairro || '').trim();
+    let description = (profissional.bio || '').trim();
+    if (!description) {
+      if (servicosAtivos.length > 0) {
+        description = `Serviços: ${servicosAtivos.join(', ')}.`;
+      } else {
+        description = 'Veja os horários disponíveis e agende online em poucos segundos.';
+      }
+    }
+    if (bairro && !description.toLowerCase().includes(bairro.toLowerCase())) {
+      description = `${description} • ${bairro}`;
+    }
+    if (description.length > 180) {
+      description = `${description.slice(0, 177).trim()}...`;
+    }
+
+    const imageSource = getProfileImageSource(profissional);
+    const hasCustomImage = Boolean(imageSource);
+    const imageVersion = imageSource
+      ? crypto.createHash('sha1').update(imageSource).digest('hex').slice(0, 8)
+      : 'default';
+    const imageUrl = hasCustomImage
+      ? `${appPublicUrl}/m/${encodeURIComponent(canonicalSlug)}/og-image?v=${imageVersion}`
+      : `${appPublicUrl}/icon-512.png`;
+
+    let imageType = 'image/png';
+    if (imageSource) {
+      const parsed = parseDataImageUrl(imageSource);
+      if (parsed) {
+        imageType = parsed.mimeType;
+      } else if (/\.jpe?g(\?|$)/i.test(imageSource)) {
+        imageType = 'image/jpeg';
+      } else if (/\.webp(\?|$)/i.test(imageSource)) {
+        imageType = 'image/webp';
+      }
+    }
+
+    const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(description)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:site_name" content="${escapeHtml(nomeEspaco)}" />
+  <meta property="og:title" content="${escapeHtml(title)}" />
+  <meta property="og:description" content="${escapeHtml(description)}" />
+  <meta property="og:url" content="${escapeHtml(pageUrl)}" />
+  <meta property="og:image" content="${escapeHtml(imageUrl)}" />
+  <meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}" />
+  <meta property="og:image:type" content="${escapeHtml(imageType)}" />
+  <meta property="og:image:alt" content="${escapeHtml(nomeEspaco)}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${escapeHtml(title)}" />
+  <meta name="twitter:description" content="${escapeHtml(description)}" />
+  <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />
+</head>
+<body>
+  <p>Redirecionando para <a href="${escapeHtml(pageUrl)}">${escapeHtml(nomeEspaco)}</a>...</p>
+</body>
+</html>`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(html);
+  } catch (err) {
+    next(err);
+  }
+});
+
 publicRouter.get('/m/:slug', async (req, res, next) => {
   try {
     const slug = slugify(req.params.slug);

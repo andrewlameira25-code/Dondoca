@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
+import sharp from 'sharp';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { AgendamentoModel } from '../models/Agendamento';
@@ -87,6 +88,10 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function cleanOgText(value: string): string {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
 function getProfileImageSource(prof: {
   fotoUrl?: string;
   capaUrl?: string;
@@ -119,7 +124,7 @@ publicRouter.get('/m/:slug/og-image', async (req, res, next) => {
   try {
     const slug = slugify(req.params.slug);
     const appPublicUrl = env.APP_PUBLIC_URL.replace(/\/+$/, '');
-    const fallbackUrl = `${appPublicUrl}/icon-512.png`;
+    const fallbackUrl = `${appPublicUrl}/og-dondocca.jpg`;
 
     const profissional =
       (await ProfissionalModel.findOne({ slug })
@@ -151,11 +156,25 @@ publicRouter.get('/m/:slug/og-image', async (req, res, next) => {
       return;
     }
 
-    res.setHeader('Content-Type', parsed.mimeType);
-    res.setHeader('Content-Length', String(parsed.buffer.length));
+    // WhatsApp ignora image/webp em og:image — converte sempre para JPEG 600x600 otimizado
+    let finalBuffer = parsed.buffer;
+    let finalMime = parsed.mimeType;
+    try {
+      finalBuffer = await sharp(parsed.buffer)
+        .rotate()
+        .resize(600, 600, { fit: 'cover', position: 'centre' })
+        .jpeg({ quality: 84, mozjpeg: true })
+        .toBuffer();
+      finalMime = 'image/jpeg';
+    } catch {
+      // Fallback para o buffer original caso sharp falhe
+    }
+
+    res.setHeader('Content-Type', finalMime);
+    res.setHeader('Content-Length', String(finalBuffer.length));
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.send(parsed.buffer);
+    res.send(finalBuffer);
   } catch (err) {
     next(err);
   }
@@ -176,17 +195,22 @@ publicRouter.get('/m/:slug/og', async (req, res, next) => {
 
     if (!profissional || profissional.statusAssinatura === 'suspenso') {
       const defaultUrl = `${appPublicUrl}/m/${encodeURIComponent(slug)}`;
-      const defaultImage = `${appPublicUrl}/images/landing/celular-dondocca.jpg`;
+      const defaultImage = `${appPublicUrl}/og-dondocca.jpg?v=2`;
       const html = `<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <title>Dondocca — Agendamento Online</title>
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Dondocca" />
   <meta property="og:title" content="Dondocca — Agendamento Online" />
   <meta property="og:description" content="Agende seu horário online de forma rápida e prática." />
   <meta property="og:url" content="${escapeHtml(defaultUrl)}" />
   <meta property="og:image" content="${escapeHtml(defaultImage)}" />
+  <meta property="og:image:secure_url" content="${escapeHtml(defaultImage)}" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="${escapeHtml(defaultImage)}" />
 </head>
@@ -200,18 +224,18 @@ publicRouter.get('/m/:slug/og', async (req, res, next) => {
 
     const canonicalSlug = profissional.slug;
     const pageUrl = `${appPublicUrl}/m/${encodeURIComponent(canonicalSlug)}`;
-    const nomeEspaco = (profissional.nomeFantasia || profissional.nome || 'Agenda Online').trim();
-    const title = `${nomeEspaco} — Agende seu horário online`;
+    const nomeEspaco = cleanOgText(profissional.nomeFantasia || profissional.nome || 'Agenda Online');
+    const title = cleanOgText(`${nomeEspaco} — Agende seu horário online`);
 
     const servicosAtivos = (profissional.servicos || [])
       .filter((s) => s.ativo)
       .sort((a, b) => a.ordem - b.ordem)
       .slice(0, 3)
-      .map((s) => s.nome.trim())
+      .map((s) => cleanOgText(s.nome))
       .filter(Boolean);
 
-    const bairro = (profissional.bairro || '').trim();
-    let description = (profissional.bio || '').trim();
+    const bairro = cleanOgText(profissional.bairro || '');
+    let description = cleanOgText(profissional.bio || '');
     if (!description) {
       if (servicosAtivos.length > 0) {
         description = `Serviços: ${servicosAtivos.join(', ')}.`;
@@ -232,20 +256,10 @@ publicRouter.get('/m/:slug/og', async (req, res, next) => {
       ? crypto.createHash('sha1').update(imageSource).digest('hex').slice(0, 8)
       : 'default';
     const imageUrl = hasCustomImage
-      ? `${appPublicUrl}/m/${encodeURIComponent(canonicalSlug)}/og-image?v=${imageVersion}`
-      : `${appPublicUrl}/icon-512.png`;
-
-    let imageType = 'image/png';
-    if (imageSource) {
-      const parsed = parseDataImageUrl(imageSource);
-      if (parsed) {
-        imageType = parsed.mimeType;
-      } else if (/\.jpe?g(\?|$)/i.test(imageSource)) {
-        imageType = 'image/jpeg';
-      } else if (/\.webp(\?|$)/i.test(imageSource)) {
-        imageType = 'image/webp';
-      }
-    }
+      ? `${appPublicUrl}/m/${encodeURIComponent(canonicalSlug)}/og-image?v=${imageVersion}-jpg`
+      : `${appPublicUrl}/og-dondocca.jpg?v=2`;
+    const imageWidth = hasCustomImage ? '600' : '1200';
+    const imageHeight = hasCustomImage ? '600' : '630';
 
     const html = `<!doctype html>
 <html lang="pt-BR">
@@ -261,7 +275,9 @@ publicRouter.get('/m/:slug/og', async (req, res, next) => {
   <meta property="og:url" content="${escapeHtml(pageUrl)}" />
   <meta property="og:image" content="${escapeHtml(imageUrl)}" />
   <meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}" />
-  <meta property="og:image:type" content="${escapeHtml(imageType)}" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="${imageWidth}" />
+  <meta property="og:image:height" content="${imageHeight}" />
   <meta property="og:image:alt" content="${escapeHtml(nomeEspaco)}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(title)}" />

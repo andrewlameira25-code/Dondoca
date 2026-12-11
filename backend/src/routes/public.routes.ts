@@ -347,6 +347,7 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
         notaMedia: profissional.notaMedia,
         totalAvaliacoes: profissional.totalAvaliacoes,
         avaliacoesRecentes,
+        categoriasServicos: profissional.categoriasServicos || [],
         servicos: servicosAtivos,
         portfolio: (profissional.portfolio || []).slice(0, maxPhotos),
         paginaConfig,

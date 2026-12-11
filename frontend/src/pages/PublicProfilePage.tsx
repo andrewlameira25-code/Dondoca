@@ -113,6 +113,7 @@ export function PublicProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
+  const [selectedCategoriaFiltro, setSelectedCategoriaFiltro] = useState<string>('__all__');
   const [lightboxPhoto, setLightboxPhoto] = useState<PortfolioItem | null>(null);
 
   // Modal de agendamento (suporta 1 serviço ou Combo com múltiplos serviços)
@@ -335,6 +336,119 @@ export function PublicProfilePage() {
     }
 
     if (bloco === 'servicos') {
+      const hasCategorias = profile.servicos.some((s) => Boolean(s.categoria?.trim()));
+      const orderedGroups: { nome: string; items: Servico[] }[] = [];
+
+      if (hasCategorias) {
+        const catOrder: string[] = [];
+        for (const c of profile.categoriasServicos || []) {
+          const clean = c.trim();
+          if (clean && !catOrder.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+            catOrder.push(clean);
+          }
+        }
+        for (const s of profile.servicos) {
+          const clean = s.categoria?.trim() || 'Outros';
+          if (!catOrder.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+            catOrder.push(clean);
+          }
+        }
+
+        for (const catName of catOrder) {
+          const items = profile.servicos.filter(
+            (s) => (s.categoria?.trim() || 'Outros').toLowerCase() === catName.toLowerCase()
+          );
+          if (items.length > 0) {
+            orderedGroups.push({ nome: catName, items });
+          }
+        }
+      }
+
+      const visibleGroups =
+        selectedCategoriaFiltro === '__all__'
+          ? orderedGroups
+          : orderedGroups.filter(
+              (g) => g.nome.toLowerCase() === selectedCategoriaFiltro.toLowerCase()
+            );
+
+      const renderServicoCard = (servico: Servico, idx: number) => {
+        const inCombo = Boolean(
+          servico._id && comboServices.some((c) => c._id === servico._id)
+        );
+        return (
+          <div
+            key={servico._id || `${servico.nome}-${idx}`}
+            className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+              inCombo
+                ? 'border-[#B81D4E] bg-[#FFF7F9]'
+                : 'border-[#EAE2DA] bg-[#FAF7F4] hover:border-[#C98A5B]'
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-[#1F1918]">{servico.nome}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#635652]">
+                <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {formatDuration(servico.duracaoMin)} •{' '}
+                  <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
+                </span>
+              </p>
+              {(servico.sinalPixValor ?? 0) > 0 && profile.temChavePix && (
+                <p className="mt-1 inline-block rounded-full bg-[#EBF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#177245]">
+                  Sinal Pix: {formatCurrency(servico.sinalPixValor || 0)}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!servico._id) return;
+                  const list = inCombo ? comboServices : [servico];
+                  const combined: Servico = {
+                    _id: list.map((s) => s._id).join(','),
+                    nome: list.map((s) => s.nome).join(' + '),
+                    duracaoMin: Math.min(
+                      480,
+                      list.reduce((acc, s) => acc + s.duracaoMin, 0)
+                    ),
+                    preco: list.reduce((acc, s) => acc + s.preco, 0),
+                    sinalPixValor: list.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0),
+                    ativo: true,
+                    ordem: 0
+                  };
+                  setSelectedServiceIds(list.map((s) => String(s._id)));
+                  setSelectedService(combined);
+                  setBookingError('');
+                }}
+                className={`rounded-md px-3.5 py-2 text-xs font-semibold shadow-sm transition ${tema.button}`}
+              >
+                {cfg.textoBotaoAgendar || 'Agendar'}
+              </button>
+              {profile.servicos.length > 1 && servico._id && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setComboServices((prev) =>
+                      inCombo
+                        ? prev.filter((c) => c._id !== servico._id)
+                        : prev.length < 6
+                          ? [...prev, servico]
+                          : prev
+                    );
+                  }}
+                  className={`text-[11px] font-semibold ${
+                    inCombo ? 'text-[#B81D4E]' : 'text-[#635652] hover:text-[#1F1918]'
+                  }`}
+                >
+                  {inCombo ? '✓ No combo (remover)' : '+ Somar ao combo'}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      };
+
       return (
         <section key={bloco} className="dondoca-card-editorial space-y-3.5 p-5">
           <div className="flex flex-wrap items-center justify-between gap-1">
@@ -346,85 +460,60 @@ export function PublicProfilePage() {
 
           {profile.servicos.length === 0 ? (
             <p className="text-xs text-[#635652]">Nenhum serviço cadastrado ainda.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {profile.servicos.map((servico, idx) => {
-                const inCombo = Boolean(
-                  servico._id && comboServices.some((c) => c._id === servico._id)
-                );
-                return (
-                  <div
-                    key={servico._id || idx}
-                    className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
-                      inCombo
-                        ? 'border-[#B81D4E] bg-[#FFF7F9]'
-                        : 'border-[#EAE2DA] bg-[#FAF7F4] hover:border-[#C98A5B]'
+          ) : hasCategorias && orderedGroups.length > 0 ? (
+            <div className="space-y-4">
+              {orderedGroups.length > 1 && (
+                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategoriaFiltro('__all__')}
+                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                      selectedCategoriaFiltro === '__all__'
+                        ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                        : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#635652] hover:border-[#C98A5B]'
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-[#1F1918]">{servico.nome}</p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#635652]">
-                        <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          {formatDuration(servico.duracaoMin)} •{' '}
-                          <strong className="text-[#1F1918]">{formatCurrency(servico.preco)}</strong>
-                        </span>
-                      </p>
-                      {(servico.sinalPixValor ?? 0) > 0 && profile.temChavePix && (
-                        <p className="mt-1 inline-block rounded-full bg-[#EBF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#177245]">
-                          Sinal Pix: {formatCurrency(servico.sinalPixValor || 0)}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    Todos ({profile.servicos.length})
+                  </button>
+                  {orderedGroups.map((group) => {
+                    const active =
+                      selectedCategoriaFiltro.toLowerCase() === group.nome.toLowerCase();
+                    return (
                       <button
+                        key={group.nome}
                         type="button"
-                        onClick={() => {
-                          if (!servico._id) return;
-                          const list = inCombo ? comboServices : [servico];
-                          const combined: Servico = {
-                            _id: list.map((s) => s._id).join(','),
-                            nome: list.map((s) => s.nome).join(' + '),
-                            duracaoMin: Math.min(
-                              480,
-                              list.reduce((acc, s) => acc + s.duracaoMin, 0)
-                            ),
-                            preco: list.reduce((acc, s) => acc + s.preco, 0),
-                            sinalPixValor: list.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0),
-                            ativo: true,
-                            ordem: 0
-                          };
-                          setSelectedServiceIds(list.map((s) => String(s._id)));
-                          setSelectedService(combined);
-                          setBookingError('');
-                        }}
-                        className={`rounded-md px-3.5 py-2 text-xs font-semibold shadow-sm transition ${tema.button}`}
+                        onClick={() => setSelectedCategoriaFiltro(group.nome)}
+                        className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                          active
+                            ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                            : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#635652] hover:border-[#C98A5B]'
+                        }`}
                       >
-                        {cfg.textoBotaoAgendar || 'Agendar'}
+                        {group.nome} ({group.items.length})
                       </button>
-                      {profile.servicos.length > 1 && servico._id && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setComboServices((prev) =>
-                              inCombo
-                                ? prev.filter((c) => c._id !== servico._id)
-                                : prev.length < 6
-                                  ? [...prev, servico]
-                                  : prev
-                            );
-                          }}
-                          className={`text-[11px] font-semibold ${
-                            inCombo ? 'text-[#B81D4E]' : 'text-[#635652] hover:text-[#1F1918]'
-                          }`}
-                        >
-                          {inCombo ? '✓ No combo (remover)' : '+ Somar ao combo'}
-                        </button>
-                      )}
-                    </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {visibleGroups.map((group) => (
+                <div key={group.nome} className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#B81D4E]" />
+                    <h3 className="text-xs font-bold uppercase tracking-wide text-[#635652]">
+                      {group.nome}
+                    </h3>
+                    <span className="h-px flex-1 bg-[#F4EEE8]" />
                   </div>
-                );
-              })}
+                  <div className="space-y-2.5">
+                    {group.items.map((servico, idx) => renderServicoCard(servico, idx))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {profile.servicos.map((servico, idx) => renderServicoCard(servico, idx))}
             </div>
           )}
         </section>

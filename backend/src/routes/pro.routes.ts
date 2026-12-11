@@ -61,6 +61,7 @@ const paginaConfigSchema = z.object({
 const servicoSchema = z.object({
   _id: z.string().optional(),
   nome: z.string().trim().min(2).max(80),
+  categoria: z.string().trim().max(40).optional().default(''),
   duracaoMin: z.coerce.number().int().min(15).max(480),
   preco: z.coerce.number().min(0),
   sinalPixValor: z.coerce.number().min(0).optional().default(0),
@@ -103,6 +104,7 @@ const updateProfileSchema = z.object({
   temaCor: z.enum(['rose', 'lavender', 'emerald', 'amber', 'slate', 'coral']).optional(),
   portfolio: z.array(portfolioItemSchema).max(12).optional(),
   paginaConfig: paginaConfigSchema.optional(),
+  categoriasServicos: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   servicos: z.array(servicoSchema).max(40).optional(),
   horariosFuncionamento: z.record(z.enum(['0', '1', '2', '3', '4', '5', '6']), horarioDiaSchema).optional(),
   onboardingConcluido: z.boolean().optional(),
@@ -231,9 +233,20 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
       };
       profissional.markModified('paginaConfig');
     }
+    if (data.categoriasServicos !== undefined) {
+      const uniqueCats: string[] = [];
+      for (const rawCat of data.categoriasServicos) {
+        const clean = rawCat.trim();
+        if (clean && !uniqueCats.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+          uniqueCats.push(clean);
+        }
+      }
+      profissional.categoriasServicos = uniqueCats;
+    }
     if (data.servicos !== undefined) {
       profissional.servicos = data.servicos.map((s, idx) => ({
         nome: s.nome,
+        categoria: s.categoria?.trim() || '',
         duracaoMin: s.duracaoMin,
         preco: s.preco,
         sinalPixValor: s.sinalPixValor ?? 0,

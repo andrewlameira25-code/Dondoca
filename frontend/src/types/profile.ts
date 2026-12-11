@@ -6,6 +6,7 @@ export type ModalidadeAtendimento = 'espaco_proprio' | 'domicilio' | 'ambos';
 export interface Servico {
   _id?: string;
   nome: string;
+  categoria?: string;
   duracaoMin: number;
   preco: number;
   sinalPixValor?: number;
@@ -104,6 +105,7 @@ export interface Profissional {
   portfolio?: PortfolioItem[];
   paginaConfig?: PaginaConfig;
   configAgenda?: ConfigAgenda;
+  categoriasServicos?: string[];
   servicos: Servico[];
   horariosFuncionamento: HorariosFuncionamento;
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
@@ -118,6 +120,7 @@ export interface Profissional {
 export interface PublicProfissional {
   nomeFantasia: string;
   categoria?: CategoriaProfissional;
+  categoriasServicos?: string[];
   slug: string;
   fotoUrl?: string;
   capaUrl?: string;

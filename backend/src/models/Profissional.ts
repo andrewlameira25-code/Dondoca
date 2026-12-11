@@ -16,6 +16,7 @@ export type ModalidadeAtendimento = 'espaco_proprio' | 'domicilio' | 'ambos';
 export interface IServico {
   _id?: Types.ObjectId;
   nome: string;
+  categoria?: string;
   duracaoMin: number;
   preco: number;
   sinalPixValor?: number;
@@ -102,6 +103,7 @@ export interface IProfissional extends Document {
   temaCor: 'rose' | 'lavender' | 'emerald' | 'amber' | 'slate' | 'coral';
   portfolio: IPortfolioItem[];
   paginaConfig: IPaginaConfig;
+  categoriasServicos?: string[];
   servicos: IServico[];
   horariosFuncionamento: HorariosFuncionamento;
   configAgenda: {
@@ -160,6 +162,7 @@ export function getDefaultHorarios(): HorariosFuncionamento {
 const ServicoSchema = new Schema<IServico>(
   {
     nome: { type: String, required: true, trim: true, maxlength: 80 },
+    categoria: { type: String, trim: true, maxlength: 40, default: '' },
     duracaoMin: { type: Number, required: true, min: 15, max: 480 },
     preco: { type: Number, required: true, min: 0 },
     sinalPixValor: { type: Number, min: 0, default: 0 },
@@ -218,6 +221,7 @@ const ProfissionalSchema = new Schema<IProfissional>(
       type: Schema.Types.Mixed,
       default: getDefaultPaginaConfig
     },
+    categoriasServicos: { type: [String], default: [] },
     servicos: { type: [ServicoSchema], default: [] },
     horariosFuncionamento: {
       type: Schema.Types.Mixed,

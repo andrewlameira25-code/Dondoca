@@ -1,16 +1,21 @@
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Check,
   Copy,
   ExternalLink,
+  GripVertical,
   HelpCircle,
   LogOut,
   Plus,
   QrCode,
   Share2,
   Sparkles,
-  Trash2
+  Tag,
+  Trash2,
+  X
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -106,7 +111,19 @@ export function OnboardingPage() {
   const [nomeFantasia, setNomeFantasia] = useState('');
   const [bairro, setBairro] = useState('');
   const [categoria, setCategoria] = useState<CategoriaProfissional>('manicure');
+  const [categoriasServicos, setCategoriasServicos] = useState<string[]>([
+    'Alongamento',
+    'Postiça',
+    'Manutenção',
+    'Outros'
+  ]);
+  const [novaCategoriaNome, setNovaCategoriaNome] = useState('');
   const [servicos, setServicos] = useState<Servico[]>([]);
+  const [dragServiceIdx, setDragServiceIdx] = useState<number | null>(null);
+  const [dragOverServiceIdx, setDragOverServiceIdx] = useState<number | null>(null);
+  const [dragOverCategory, setDragOverCategory] = useState<string | null>(null);
+  const [dragCategoryIdx, setDragCategoryIdx] = useState<number | null>(null);
+  const [dragOverCategoryIdx, setDragOverCategoryIdx] = useState<number | null>(null);
   const [horarios, setHorarios] = useState<HorariosFuncionamento>({});
   const [bufferMin, setBufferMin] = useState<0 | 10 | 15 | 30>(0);
   const [limiteCancelamentoHoras, setLimiteCancelamentoHoras] = useState<2 | 6 | 12 | 24>(6);
@@ -137,7 +154,8 @@ export function OnboardingPage() {
         setNomeFantasia(profissional.nomeFantasia || '');
         setBairro(profissional.bairro || '');
         setCategoria(cat);
-        setServicos(
+
+        const initialServicos: Servico[] =
           profissional.servicos.length > 0
             ? profissional.servicos
             : preset.servicosRapidos.slice(0, 3).map((s, idx) => ({
@@ -145,7 +163,29 @@ export function OnboardingPage() {
                 sinalPixValor: s.sinalPixValor ?? 0,
                 ativo: true,
                 ordem: idx
-              }))
+              }));
+
+        const savedCats =
+          profissional.categoriasServicos && profissional.categoriasServicos.length > 0
+            ? [...profissional.categoriasServicos]
+            : [...preset.categoriasServicos];
+
+        for (const s of initialServicos) {
+          const catName = s.categoria?.trim();
+          if (catName && !savedCats.some((c) => c.toLowerCase() === catName.toLowerCase())) {
+            savedCats.push(catName);
+          }
+        }
+        if (!savedCats.some((c) => c.toLowerCase() === 'outros')) {
+          savedCats.push('Outros');
+        }
+
+        setCategoriasServicos(savedCats);
+        setServicos(
+          initialServicos.map((s) => ({
+            ...s,
+            categoria: s.categoria?.trim() || 'Outros'
+          }))
         );
         setHorarios(profissional.horariosFuncionamento || {});
         setBufferMin(profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0);
@@ -169,11 +209,95 @@ export function OnboardingPage() {
 
   const presetAtual = CATEGORIAS_CATALOGO[categoria] || CATEGORIAS_CATALOGO.manicure;
 
-  function addServico(preset?: { nome: string; duracaoMin: number; preco: number; sinalPixValor?: number }) {
+  function resolveCategoriaServico(raw?: string): string {
+    const clean = raw?.trim();
+    if (!clean) return categoriasServicos[categoriasServicos.length - 1] || 'Outros';
+    const found = categoriasServicos.find((c) => c.toLowerCase() === clean.toLowerCase());
+    return found || clean;
+  }
+
+  function handleAreaChange(novaArea: CategoriaProfissional) {
+    setCategoria(novaArea);
+    const novoPreset = CATEGORIAS_CATALOGO[novaArea] || CATEGORIAS_CATALOGO.manicure;
+    setCategoriasServicos((prev) => {
+      const usadas = prev.filter((catName) =>
+        servicos.some((s) => resolveCategoriaServico(s.categoria).toLowerCase() === catName.toLowerCase())
+      );
+      const merged = [...novoPreset.categoriasServicos];
+      for (const u of usadas) {
+        if (!merged.some((c) => c.toLowerCase() === u.toLowerCase())) {
+          merged.push(u);
+        }
+      }
+      if (!merged.some((c) => c.toLowerCase() === 'outros')) {
+        merged.push('Outros');
+      }
+      return merged;
+    });
+  }
+
+  function addCategoriaServico() {
+    const clean = novaCategoriaNome.trim();
+    if (clean.length < 2 || categoriasServicos.length >= 20) return;
+    if (categoriasServicos.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+      setNovaCategoriaNome('');
+      return;
+    }
+    setCategoriasServicos((prev) => {
+      const outrosIdx = prev.findIndex((c) => c.toLowerCase() === 'outros');
+      if (outrosIdx >= 0) {
+        const next = [...prev];
+        next.splice(outrosIdx, 0, clean);
+        return next;
+      }
+      return [...prev, clean];
+    });
+    setNovaCategoriaNome('');
+  }
+
+  function removeCategoriaServico(catName: string) {
+    if (catName.toLowerCase() === 'outros') return;
+    const fallbackCat =
+      categoriasServicos.find((c) => c.toLowerCase() === 'outros') ||
+      categoriasServicos.find((c) => c !== catName) ||
+      'Outros';
+
+    setServicos((prev) =>
+      prev.map((s) =>
+        resolveCategoriaServico(s.categoria).toLowerCase() === catName.toLowerCase()
+          ? { ...s, categoria: fallbackCat }
+          : s
+      )
+    );
+    setCategoriasServicos((prev) => prev.filter((c) => c !== catName));
+  }
+
+  function moveCategoria(fromIdx: number, toIdx: number) {
+    if (fromIdx === toIdx || toIdx < 0 || toIdx >= categoriasServicos.length) return;
+    setCategoriasServicos((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  }
+
+  function addServico(preset?: {
+    nome: string;
+    categoria?: string;
+    duracaoMin: number;
+    preco: number;
+    sinalPixValor?: number;
+  }) {
+    const targetCat = preset?.categoria?.trim() || categoriasServicos[0] || 'Outros';
+    if (!categoriasServicos.some((c) => c.toLowerCase() === targetCat.toLowerCase())) {
+      setCategoriasServicos((prev) => [...prev, targetCat]);
+    }
     setServicos((prev) => [
       ...prev,
       {
         nome: preset?.nome ?? '',
+        categoria: targetCat,
         duracaoMin: preset?.duracaoMin ?? 60,
         preco: preset?.preco ?? 50,
         sinalPixValor: preset?.sinalPixValor ?? 0,
@@ -189,6 +313,49 @@ export function OnboardingPage() {
 
   function removeServico(index: number) {
     setServicos((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function moveServicoWithinCategory(globalIdx: number, direction: -1 | 1) {
+    const targetCat = resolveCategoriaServico(servicos[globalIdx]?.categoria);
+    const sameCatIndices = servicos
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => resolveCategoriaServico(s.categoria).toLowerCase() === targetCat.toLowerCase())
+      .map(({ i }) => i);
+
+    const pos = sameCatIndices.indexOf(globalIdx);
+    const swapPos = pos + direction;
+    if (pos < 0 || swapPos < 0 || swapPos >= sameCatIndices.length) return;
+
+    const otherGlobalIdx = sameCatIndices[swapPos];
+    setServicos((prev) => {
+      const next = [...prev];
+      const temp = next[globalIdx];
+      next[globalIdx] = next[otherGlobalIdx];
+      next[otherGlobalIdx] = temp;
+      return next;
+    });
+  }
+
+  function dropServicoOnServico(fromIdx: number, toIdx: number, targetCategory: string) {
+    if (fromIdx === toIdx) return;
+    setServicos((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      if (!moved) return prev;
+      const adjustedToIdx = fromIdx < toIdx ? toIdx - 1 : toIdx;
+      next.splice(adjustedToIdx, 0, { ...moved, categoria: targetCategory });
+      return next;
+    });
+  }
+
+  function dropServicoOnCategory(fromIdx: number, targetCategory: string) {
+    setServicos((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      if (!moved) return prev;
+      next.push({ ...moved, categoria: targetCategory });
+      return next;
+    });
   }
 
   function copiarSegundaParaSemana() {
@@ -230,14 +397,40 @@ export function OnboardingPage() {
     try {
       const payload: Partial<Profissional> = { categoria };
       if (step === 1) {
-        const validServicos = servicos
-          .filter((s) => s.nome.trim().length >= 2)
-          .map((s, idx) => ({ ...s, sinalPixValor: s.sinalPixValor ?? 0, ordem: idx }));
+        const orderedByCategories: Servico[] = [];
+        for (const catName of categoriasServicos) {
+          const items = servicos.filter(
+            (s) =>
+              s.nome.trim().length >= 2 &&
+              resolveCategoriaServico(s.categoria).toLowerCase() === catName.toLowerCase()
+          );
+          for (const item of items) {
+            orderedByCategories.push({ ...item, categoria: catName });
+          }
+        }
+        for (const s of servicos) {
+          if (
+            s.nome.trim().length >= 2 &&
+            !orderedByCategories.includes(s) &&
+            !categoriasServicos.some(
+              (c) => c.toLowerCase() === resolveCategoriaServico(s.categoria).toLowerCase()
+            )
+          ) {
+            orderedByCategories.push({ ...s, categoria: resolveCategoriaServico(s.categoria) });
+          }
+        }
+
+        const validServicos = orderedByCategories.map((s, idx) => ({
+          ...s,
+          sinalPixValor: s.sinalPixValor ?? 0,
+          ordem: idx
+        }));
         if (validServicos.length === 0) {
           setError('Adicione pelo menos 1 serviço para continuar.');
           setSaving(false);
           return;
         }
+        payload.categoriasServicos = categoriasServicos;
         payload.servicos = validServicos;
       } else if (step === 2) {
         payload.horariosFuncionamento = horarios;
@@ -421,7 +614,7 @@ export function OnboardingPage() {
               </label>
               <select
                 value={categoria}
-                onChange={(e) => setCategoria(e.target.value as CategoriaProfissional)}
+                onChange={(e) => handleAreaChange(e.target.value as CategoriaProfissional)}
                 className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-sm font-semibold text-[#1F1918]"
               >
                 {CATEGORIAS_LISTA.map((c) => (
@@ -430,6 +623,102 @@ export function OnboardingPage() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Gerenciador de Categorias de Serviços */}
+            <div className="space-y-2.5 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
+                  <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                  Categorias de serviços (arraste para ordenar)
+                </p>
+                <span className="text-[11px] text-[#635652]">
+                  {categoriasServicos.length}/20
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {categoriasServicos.map((catName, catIdx) => {
+                  const isOutros = catName.toLowerCase() === 'outros';
+                  const count = servicos.filter(
+                    (s) =>
+                      resolveCategoriaServico(s.categoria).toLowerCase() === catName.toLowerCase()
+                  ).length;
+                  return (
+                    <div
+                      key={catName}
+                      draggable
+                      onDragStart={() => setDragCategoryIdx(catIdx)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragCategoryIdx !== null && dragCategoryIdx !== catIdx) {
+                          setDragOverCategoryIdx(catIdx);
+                        }
+                      }}
+                      onDragLeave={() => setDragOverCategoryIdx(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (dragCategoryIdx !== null) {
+                          moveCategoria(dragCategoryIdx, catIdx);
+                        }
+                        setDragCategoryIdx(null);
+                        setDragOverCategoryIdx(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragCategoryIdx(null);
+                        setDragOverCategoryIdx(null);
+                      }}
+                      className={`inline-flex cursor-grab items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition active:cursor-grabbing ${
+                        dragOverCategoryIdx === catIdx
+                          ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E] ring-2 ring-[#B81D4E]/30'
+                          : 'border-[#EAE2DA] bg-white text-[#1F1918]'
+                      }`}
+                    >
+                      <GripVertical className="h-3 w-3 text-[#9E918B]" aria-hidden="true" />
+                      <span>{catName}</span>
+                      <span className="rounded-full bg-[#F4EEE8] px-1.5 text-[10px] text-[#635652]">
+                        {count}
+                      </span>
+                      {!isOutros && (
+                        <button
+                          type="button"
+                          onClick={() => removeCategoriaServico(catName)}
+                          aria-label={`Remover categoria ${catName}`}
+                          title="Remover categoria (serviços vão para Outros)"
+                          className="ml-0.5 rounded-full p-0.5 text-[#9E918B] hover:bg-red-50 hover:text-red-600"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={novaCategoriaNome}
+                  onChange={(e) => setNovaCategoriaNome(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addCategoriaServico();
+                    }
+                  }}
+                  placeholder="Nova categoria (ex.: Blindagem, Spa, Combos...)"
+                  className="flex-1 rounded-lg border border-[#EAE2DA] bg-white px-3 py-1.5 text-xs text-[#1F1918] focus:border-[#B81D4E] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={addCategoriaServico}
+                  disabled={novaCategoriaNome.trim().length < 2}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#1F1918] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3a302e] disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Criar
+                </button>
+              </div>
             </div>
 
             <div>
@@ -445,92 +734,268 @@ export function OnboardingPage() {
                     className="rounded-full border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-1 text-xs font-medium text-[#1F1918] transition hover:border-[#B81D4E] hover:bg-[#FDF1F5] hover:text-[#B81D4E]"
                   >
                     + {item.nome}
+                    <span className="ml-1 text-[10px] text-[#9E918B]">({item.categoria})</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-3">
-              {servicos.map((servico, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-2.5 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={servico.nome}
-                      onChange={(e) => updateServico(idx, { nome: e.target.value })}
-                      placeholder="Nome do serviço"
-                      className="flex-1 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm font-medium text-[#1F1918] focus:border-[#B81D4E] focus:outline-none"
-                    />
+            {/* Grupos de serviços por categoria com Arrastar e Soltar + Setas ↑/↓ */}
+            <div className="space-y-4">
+              {categoriasServicos.map((catName, catIdx) => {
+                const itensDaCategoria = servicos
+                  .map((servico, globalIdx) => ({ servico, globalIdx }))
+                  .filter(
+                    ({ servico }) =>
+                      resolveCategoriaServico(servico.categoria).toLowerCase() ===
+                      catName.toLowerCase()
+                  );
+
+                const isCategoryDropTarget =
+                  dragServiceIdx !== null && dragOverCategory === catName;
+
+                return (
+                  <div
+                    key={catName}
+                    onDragOver={(e) => {
+                      if (dragServiceIdx !== null) {
+                        e.preventDefault();
+                        setDragOverCategory(catName);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverCategory === catName) setDragOverCategory(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragServiceIdx !== null) {
+                        dropServicoOnCategory(dragServiceIdx, catName);
+                      }
+                      setDragServiceIdx(null);
+                      setDragOverServiceIdx(null);
+                      setDragOverCategory(null);
+                    }}
+                    className={`space-y-2.5 rounded-2xl border p-3.5 transition ${
+                      isCategoryDropTarget
+                        ? 'border-[#B81D4E] bg-[#FDF1F5]/60 ring-2 ring-[#B81D4E]/25'
+                        : 'border-[#EAE2DA] bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-[#F4EEE8] pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#B81D4E]" />
+                        <h3 className="text-sm font-bold text-[#1F1918]">{catName}</h3>
+                        <span className="rounded-full bg-[#FAF7F4] px-2 py-0.5 text-[11px] font-semibold text-[#635652]">
+                          {itensDaCategoria.length}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={catIdx === 0}
+                          onClick={() => moveCategoria(catIdx, catIdx - 1)}
+                          aria-label={`Subir categoria ${catName}`}
+                          title="Subir categoria"
+                          className="rounded-md border border-[#EAE2DA] p-1 text-[#635652] hover:bg-[#FAF7F4] disabled:opacity-30"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={catIdx === categoriasServicos.length - 1}
+                          onClick={() => moveCategoria(catIdx, catIdx + 1)}
+                          aria-label={`Descer categoria ${catName}`}
+                          title="Descer categoria"
+                          className="rounded-md border border-[#EAE2DA] p-1 text-[#635652] hover:bg-[#FAF7F4] disabled:opacity-30"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {itensDaCategoria.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-[#EAE2DA] bg-[#FAF7F4] px-3 py-3 text-center text-xs text-[#9E918B]">
+                        Arraste um serviço para cá ou clique abaixo para adicionar em{' '}
+                        <strong className="text-[#635652]">{catName}</strong>.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {itensDaCategoria.map(({ servico, globalIdx }, posInCat) => (
+                          <div
+                            key={`${globalIdx}-${servico._id || 'new'}`}
+                            draggable
+                            onDragStart={(e) => {
+                              e.stopPropagation();
+                              setDragServiceIdx(globalIdx);
+                            }}
+                            onDragOver={(e) => {
+                              if (dragServiceIdx !== null) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setDragOverServiceIdx(globalIdx);
+                                setDragOverCategory(catName);
+                              }
+                            }}
+                            onDrop={(e) => {
+                              if (dragServiceIdx !== null) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                dropServicoOnServico(dragServiceIdx, globalIdx, catName);
+                                setDragServiceIdx(null);
+                                setDragOverServiceIdx(null);
+                                setDragOverCategory(null);
+                              }
+                            }}
+                            onDragEnd={() => {
+                              setDragServiceIdx(null);
+                              setDragOverServiceIdx(null);
+                              setDragOverCategory(null);
+                            }}
+                            className={`space-y-2.5 rounded-xl border p-3 transition ${
+                              dragServiceIdx === globalIdx
+                                ? 'border-[#B81D4E] bg-[#FDF1F5] opacity-60'
+                                : dragOverServiceIdx === globalIdx
+                                  ? 'border-[#B81D4E] bg-[#FDF1F5]/50 ring-2 ring-[#B81D4E]/30'
+                                  : 'border-[#EAE2DA] bg-[#FAF7F4]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                title="Arraste para reordenar ou mover de categoria"
+                                className="cursor-grab p-1 text-[#9E918B] hover:text-[#1F1918] active:cursor-grabbing"
+                              >
+                                <GripVertical className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                              <input
+                                type="text"
+                                value={servico.nome}
+                                onChange={(e) => updateServico(globalIdx, { nome: e.target.value })}
+                                placeholder="Nome do serviço (ex.: Soft Gel)"
+                                className="min-w-0 flex-1 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm font-medium text-[#1F1918] focus:border-[#B81D4E] focus:outline-none"
+                              />
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  disabled={posInCat === 0}
+                                  onClick={() => moveServicoWithinCategory(globalIdx, -1)}
+                                  aria-label="Subir serviço"
+                                  title="Subir serviço"
+                                  className="rounded-lg border border-[#EAE2DA] bg-white p-1.5 text-[#635652] hover:bg-[#FAF7F4] disabled:opacity-30"
+                                >
+                                  <ArrowUp className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={posInCat === itensDaCategoria.length - 1}
+                                  onClick={() => moveServicoWithinCategory(globalIdx, 1)}
+                                  aria-label="Descer serviço"
+                                  title="Descer serviço"
+                                  className="rounded-lg border border-[#EAE2DA] bg-white p-1.5 text-[#635652] hover:bg-[#FAF7F4] disabled:opacity-30"
+                                >
+                                  <ArrowDown className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeServico(globalIdx)}
+                                  aria-label="Remover serviço"
+                                  className="rounded-lg border border-transparent p-1.5 text-[#635652] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                                  Categoria
+                                </label>
+                                <select
+                                  value={resolveCategoriaServico(servico.categoria)}
+                                  onChange={(e) =>
+                                    updateServico(globalIdx, { categoria: e.target.value })
+                                  }
+                                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2 py-2 text-xs font-medium text-[#1F1918]"
+                                >
+                                  {categoriasServicos.map((c) => (
+                                    <option key={c} value={c}>
+                                      {c}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                                  Preço (R$)
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="1"
+                                  value={servico.preco}
+                                  onChange={(e) =>
+                                    updateServico(globalIdx, { preco: Number(e.target.value) })
+                                  }
+                                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                                  Duração
+                                </label>
+                                <select
+                                  value={servico.duracaoMin}
+                                  onChange={(e) =>
+                                    updateServico(globalIdx, { duracaoMin: Number(e.target.value) })
+                                  }
+                                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2 py-2 text-sm text-[#1F1918]"
+                                >
+                                  {DURACOES_OPCOES.map((d) => (
+                                    <option key={d.min} value={d.min}>
+                                      {d.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                                  Sinal Pix (R$)
+                                </label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="5"
+                                  value={servico.sinalPixValor ?? 0}
+                                  onChange={(e) =>
+                                    updateServico(globalIdx, {
+                                      sinalPixValor: Number(e.target.value)
+                                    })
+                                  }
+                                  placeholder="0"
+                                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => removeServico(idx)}
-                      aria-label="Remover serviço"
-                      className="rounded-lg border border-transparent p-2 text-[#635652] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                      onClick={() =>
+                        addServico({ nome: '', categoria: catName, duracaoMin: 60, preco: 50 })
+                      }
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C98A5B] bg-[#FAF7F4] py-2 text-xs font-semibold text-[#1F1918] hover:bg-[#F4EEE8]"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Adicionar serviço em{' '}
+                      {catName}
                     </button>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
-                        Preço (R$)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step="1"
-                        value={servico.preco}
-                        onChange={(e) => updateServico(idx, { preco: Number(e.target.value) })}
-                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
-                        Duração
-                      </label>
-                      <select
-                        value={servico.duracaoMin}
-                        onChange={(e) => updateServico(idx, { duracaoMin: Number(e.target.value) })}
-                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2 py-2 text-sm text-[#1F1918]"
-                      >
-                        {DURACOES_OPCOES.map((d) => (
-                          <option key={d.min} value={d.min}>
-                            {d.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
-                        Sinal Pix (R$)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step="5"
-                        value={servico.sinalPixValor ?? 0}
-                        onChange={(e) =>
-                          updateServico(idx, { sinalPixValor: Number(e.target.value) })
-                        }
-                        placeholder="0"
-                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-
-            <button
-              type="button"
-              onClick={() => addServico()}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C98A5B] bg-[#FAF7F4] py-2.5 text-xs font-semibold text-[#1F1918] hover:bg-[#F4EEE8]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" /> Adicionar serviço personalizado
-            </button>
 
             <button
               type="button"

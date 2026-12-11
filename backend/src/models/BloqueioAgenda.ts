@@ -2,6 +2,8 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 
 export interface IBloqueioAgenda extends Document {
   profissionalId: Types.ObjectId;
+  membroEquipeId?: string | null;
+  membroEquipeNome?: string;
   inicio: Date;
   fim: Date;
   motivo?: string;
@@ -17,6 +19,8 @@ const BloqueioAgendaSchema = new Schema<IBloqueioAgenda>(
       required: true,
       index: true
     },
+    membroEquipeId: { type: String, trim: true, default: null },
+    membroEquipeNome: { type: String, trim: true, maxlength: 80, default: '' },
     inicio: { type: Date, required: true },
     fim: { type: Date, required: true },
     motivo: { type: String, trim: true, maxlength: 140 }

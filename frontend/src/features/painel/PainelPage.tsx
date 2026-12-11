@@ -62,6 +62,7 @@ import { CaixaDoDiaCard } from './CaixaDoDiaCard';
 import { CardAvaliacaoStatusModal } from './CardAvaliacaoStatusModal';
 import { CarteiraClientesView } from './CarteiraClientesView';
 import { DetalhesView } from './DetalhesView';
+import { EquipeManagerCard } from '../../components/EquipeManagerCard';
 import { IndiqueGanheCard } from './IndiqueGanheCard';
 import { ModalEncaixeManual } from './ModalEncaixeManual';
 
@@ -167,6 +168,7 @@ export function PainelPage() {
   const amanhaYMD = useMemo(() => getBelemYMD(1), []);
 
   const [selectedDate, setSelectedDate] = useState(hojeYMD);
+  const [filtroMembroId, setFiltroMembroId] = useState<string>('todas');
   const [bookings, setBookings] = useState<ProBookingItem[]>([]);
   const [caixa, setCaixa] = useState<CaixaResumo | null>(null);
   const [concludingId, setConcludingId] = useState<string | null>(null);
@@ -688,7 +690,63 @@ export function PainelPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {bookings.map((item) => {
+                  {pro.equipe && pro.equipe.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE2DA] bg-white p-2">
+                      <button
+                        type="button"
+                        onClick={() => setFiltroMembroId('todas')}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                          filtroMembroId === 'todas'
+                            ? 'bg-[#1F1918] text-white'
+                            : 'bg-[#FAF7F4] text-[#635652] hover:text-[#1F1918]'
+                        }`}
+                      >
+                        Todas ({bookings.length})
+                      </button>
+                      {pro.equipe.map((m) => {
+                        const memberId = m._id || 'owner';
+                        const count = bookings.filter((b) =>
+                          m.isProprietaria
+                            ? !b.membroEquipeId ||
+                              b.membroEquipeId === memberId ||
+                              b.membroEquipeId === 'owner'
+                            : b.membroEquipeId === memberId
+                        ).length;
+                        return (
+                          <button
+                            key={memberId}
+                            type="button"
+                            onClick={() => setFiltroMembroId(memberId)}
+                            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                              filtroMembroId === memberId
+                                ? 'bg-[#B81D4E] text-white'
+                                : 'bg-[#FAF7F4] text-[#635652] hover:text-[#1F1918]'
+                            }`}
+                          >
+                            {m.nome} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {bookings
+                    .filter((item) => {
+                      if (filtroMembroId === 'todas' || !pro.equipe || pro.equipe.length <= 1) {
+                        return true;
+                      }
+                      const target = pro.equipe.find((m) => (m._id || 'owner') === filtroMembroId);
+                      if (!target) return true;
+                      if (target.isProprietaria) {
+                        return (
+                          !item.membroEquipeId ||
+                          item.membroEquipeId === filtroMembroId ||
+                          item.membroEquipeId === 'owner'
+                        );
+                      }
+                      return item.membroEquipeId === filtroMembroId;
+                    })
+                    .map((item) => {
                     const statusBadge = {
                       pendente: 'bg-[#FEF6E7] text-[#B45309]',
                       confirmado: 'bg-[#EBF7F0] text-[#177245]',
@@ -722,6 +780,11 @@ export function PainelPage() {
                                   {formatarReais(item.servicoSnapshot.preco)}
                                 </strong>
                               </p>
+                              {pro.equipe && pro.equipe.length > 1 && item.membroEquipeNome && (
+                                <span className="mt-1 inline-block rounded-full bg-[#FDF1F5] px-2 py-0.5 text-[10px] font-bold text-[#B81D4E]">
+                                  Profissional: {item.membroEquipeNome}
+                                </span>
+                              )}
                               {item.clienteId && item.clienteId.faltas > 0 && (
                                 <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#B45309]">
                                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -936,15 +999,24 @@ export function PainelPage() {
           />
         )}
 
-        {/* ABA DETALHES (Grade Semanal + Checklist 0-100% + Raio-X + Modo Férias) */}
+        {/* ABA DETALHES (Equipe + Grade Semanal + Checklist 0-100% + Raio-X + Modo Férias) */}
         {aba === 'detalhes' && (
-          <DetalhesView
-            onSelectDateInHoje={(dateYMD) => {
-              setSelectedDate(dateYMD);
-              setAba('hoje');
-            }}
-            onToast={showToast}
-          />
+          <div className="space-y-4">
+            <EquipeManagerCard
+              pro={pro}
+              onUpdated={(updated) => {
+                setPro(updated);
+                showToast('Equipe atualizada!');
+              }}
+            />
+            <DetalhesView
+              onSelectDateInHoje={(dateYMD) => {
+                setSelectedDate(dateYMD);
+                setAba('hoje');
+              }}
+              onToast={showToast}
+            />
+          </div>
         )}
 
         {/* ABA BLOQUEIOS */}
@@ -952,6 +1024,7 @@ export function PainelPage() {
           <BloqueiosView
             defaultDate={selectedDate}
             bloqueios={bloqueios}
+            equipe={pro.equipe}
             onCreate={async (payload) => {
               try {
                 await createBloqueio(payload);
@@ -975,6 +1048,7 @@ export function PainelPage() {
         <ModalEncaixeManual
           defaultDate={selectedDate}
           servicos={pro.servicos}
+          equipe={pro.equipe}
           onClose={() => setShowEncaixeModal(false)}
           onSuccess={async (msg) => {
             setShowEncaixeModal(false);

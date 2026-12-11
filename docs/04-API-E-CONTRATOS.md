@@ -96,3 +96,9 @@ Formato: JSON (`Content-Type: application/json`)
 ## Categorias e Ordenação de Serviços (`PUT /api/pro/me` e `GET /api/public/m/:slug`)
 - Cada item em `servicos[]` aceita `categoria` (string opcional, máx. 40 chars) e `ordem` (int).
 - `Profissional.categoriasServicos` (`string[]`, máx. 20) armazena a lista e a ordem personalizada das categorias da profissional (com presets iniciais para cada uma das 9 áreas — Manicure inicia com `Alongamento`, `Postiça`, `Manutenção`, `Outros`), sendo retornada em `GET /api/public/m/:slug` para agrupar e filtrar o cardápio público.
+
+## Multi-Profissional / Equipe de Salão (`docs/13-MULTI-PROFISSIONAL-EQUIPE.md`)
+- `Profissional.equipe` (máx. **5 profissionais**): retorna sempre a proprietária como 1ª profissional ativa (`isProprietaria: true`), inclusive nos cadastros antigos. Atualizável via `PUT /api/pro/me`.
+- `GET /api/public/m/:slug/slots?data=...&servicoIds=...&membroId=...`: aceita `membroId` específico ou `'qualquer'` (união de horários livres entre todas as profissionais ativas).
+- `POST /api/public/m/:slug/agendamentos` e `POST /api/pro/agendamentos/manual`: aceitam `membroEquipeId` (com balanceamento automático para quem tem menos agendamentos no dia quando `'qualquer'`) e salvam `membroEquipeId` + `membroEquipeNome`.
+- `POST /api/pro/bloqueios`: aceita `membroEquipeId` opcional (`null` = salão inteiro, ou ID da profissional).

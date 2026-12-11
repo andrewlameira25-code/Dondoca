@@ -1,11 +1,12 @@
 import { Plus, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { ApiError, createManualBooking } from '../../lib/api';
-import { Servico } from '../../types/profile';
+import { MembroEquipe, Servico } from '../../types/profile';
 
 interface ModalEncaixeManualProps {
   defaultDate: string;
   servicos: Servico[];
+  equipe?: MembroEquipe[];
   onClose: () => void;
   onSuccess: (mensagem: string) => void;
 }
@@ -13,11 +14,14 @@ interface ModalEncaixeManualProps {
 export function ModalEncaixeManual({
   defaultDate,
   servicos,
+  equipe,
   onClose,
   onSuccess
 }: ModalEncaixeManualProps) {
   const ativos = servicos.filter((s) => s.ativo);
+  const equipeAtiva = (equipe || []).filter((m) => m.ativo);
   const [servicoId, setServicoId] = useState(ativos[0]?._id || '');
+  const [membroEquipeId, setMembroEquipeId] = useState(equipeAtiva[0]?._id || '');
   const [data, setData] = useState(defaultDate);
   const [hora, setHora] = useState('14:00');
   const [nomeCliente, setNomeCliente] = useState('');
@@ -37,6 +41,7 @@ export function ModalEncaixeManual({
     try {
       await createManualBooking({
         servicoId,
+        membroEquipeId: equipeAtiva.length > 1 ? membroEquipeId : undefined,
         data,
         hora,
         nomeCliente,
@@ -132,6 +137,27 @@ export function ModalEncaixeManual({
               ))}
             </select>
           </div>
+
+          {equipeAtiva.length > 1 && (
+            <div>
+              <label htmlFor="encaixe-membro" className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                Profissional que vai atender
+              </label>
+              <select
+                id="encaixe-membro"
+                value={membroEquipeId}
+                onChange={(e) => setMembroEquipeId(e.target.value)}
+                className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+              >
+                {equipeAtiva.map((m) => (
+                  <option key={m._id} value={m._id}>
+                    {m.nome}
+                    {m.cargo ? ` (${m.cargo})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>

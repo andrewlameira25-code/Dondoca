@@ -534,6 +534,11 @@ export function ClienteAreaPage() {
                       <h2 className="text-sm font-bold text-[#1F1918]">
                         {item.servico?.nome || 'Atendimento'}
                       </h2>
+                      {item.membroEquipeNome && (
+                        <p className="text-[11px] font-semibold text-[#B81D4E]">
+                          Profissional: {item.membroEquipeNome}
+                        </p>
+                      )}
                       <p className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-[#635652]">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="capitalize">{formatBelemDateTime(item.dataHora)}</span> •{' '}
@@ -661,6 +666,11 @@ export function ClienteAreaPage() {
                     <p className="text-sm font-bold text-[#1F1918]">
                       {item.servico?.nome || 'Atendimento'}
                     </p>
+                    {item.membroEquipeNome && (
+                      <p className="text-[11px] font-semibold text-[#B81D4E]">
+                        Profissional: {item.membroEquipeNome}
+                      </p>
+                    )}
                     <p className="text-[11px] capitalize text-[#635652]">
                       {formatBelemDateTime(item.dataHora)}
                     </p>

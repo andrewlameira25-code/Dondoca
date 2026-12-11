@@ -33,6 +33,7 @@ export interface ClientBookingItem {
   modalidade: 'espaco_proprio' | 'domicilio';
   enderecoDomicilio?: string;
   sinalPix?: { valor: number; status: 'aguardando' | 'confirmado' } | null;
+  membroEquipeNome?: string | null;
   servico: {
     nome: string;
     duracaoMin: number;

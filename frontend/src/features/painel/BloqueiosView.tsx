@@ -1,15 +1,18 @@
 import { Ban, Plus, Trash2 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { BloqueioItem } from '../../lib/api';
+import { MembroEquipe } from '../../types/profile';
 
 interface BloqueiosViewProps {
   defaultDate: string;
   bloqueios: BloqueioItem[];
+  equipe?: MembroEquipe[];
   onCreate: (payload: {
     data: string;
     horaInicio: string;
     horaFim: string;
     motivo?: string;
+    membroEquipeId?: string | null;
   }) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
@@ -32,18 +35,31 @@ function formatarIntervalo(inicio: string, fim: string): string {
   return `${iniStr} até ${fimStr}`;
 }
 
-export function BloqueiosView({ defaultDate, bloqueios, onCreate, onDelete }: BloqueiosViewProps) {
+export function BloqueiosView({
+  defaultDate,
+  bloqueios,
+  equipe,
+  onCreate,
+  onDelete
+}: BloqueiosViewProps) {
   const [data, setData] = useState(defaultDate);
   const [horaInicio, setHoraInicio] = useState('14:00');
   const [horaFim, setHoraFim] = useState('18:00');
   const [motivo, setMotivo] = useState('');
+  const [membroEquipeId, setMembroEquipeId] = useState<string>('todos');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await onCreate({ data, horaInicio, horaFim, motivo });
+      await onCreate({
+        data,
+        horaInicio,
+        horaFim,
+        motivo,
+        membroEquipeId: membroEquipeId === 'todos' ? null : membroEquipeId
+      });
       setMotivo('');
     } finally {
       setSubmitting(false);
@@ -106,6 +122,27 @@ export function BloqueiosView({ defaultDate, bloqueios, onCreate, onDelete }: Bl
           </div>
         </div>
 
+        {equipe && equipe.length > 1 && (
+          <div>
+            <label htmlFor="bloq-membro" className="mb-1 block text-[11px] font-semibold text-[#635652]">
+              Aplicar bloqueio a
+            </label>
+            <select
+              id="bloq-membro"
+              value={membroEquipeId}
+              onChange={(e) => setMembroEquipeId(e.target.value)}
+              className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-xs text-[#1F1918]"
+            >
+              <option value="todos">Salão inteiro (todas as profissionais)</option>
+              {equipe.map((m) => (
+                <option key={m._id} value={m._id}>
+                  Apenas {m.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <input
           type="text"
           value={motivo}
@@ -146,6 +183,11 @@ export function BloqueiosView({ defaultDate, bloqueios, onCreate, onDelete }: Bl
                 <p className="text-sm font-semibold text-[#1F1918]">
                   {formatarIntervalo(b.inicio, b.fim)}
                 </p>
+                {equipe && equipe.length > 1 && (
+                  <span className="mt-0.5 inline-block rounded-full bg-[#FDF1F5] px-2 py-0.5 text-[10px] font-bold text-[#B81D4E]">
+                    {b.membroEquipeNome ? `Profissional: ${b.membroEquipeNome}` : 'Salão inteiro'}
+                  </span>
+                )}
                 {b.motivo && <p className="text-xs text-[#635652]">{b.motivo}</p>}
               </div>
               <button

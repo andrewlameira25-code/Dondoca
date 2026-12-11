@@ -119,6 +119,7 @@ export function PublicProfilePage() {
   const [copiedShare, setCopiedShare] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [cartOpen, setCartOpen] = useState(false);
+  const [selectedMembroId, setSelectedMembroId] = useState<string>('qualquer');
   const [lightboxPhoto, setLightboxPhoto] = useState<PortfolioItem | null>(null);
 
   // Modal de agendamento (suporta 1 serviço ou Combo com múltiplos serviços)
@@ -175,14 +176,19 @@ export function PublicProfilePage() {
     setSelectedHora('');
     setBookingError('');
 
-    fetchAvailableSlots(profile.slug, selectedDate, selectedServiceIds)
+    fetchAvailableSlots(
+      profile.slug,
+      selectedDate,
+      selectedServiceIds,
+      (profile.equipe?.length || 0) > 1 ? selectedMembroId : undefined
+    )
       .then(({ slots: available }) => setSlots(available))
       .catch((err) => {
         setSlots([]);
         setBookingError(err instanceof ApiError ? err.message : 'Erro ao buscar horários.');
       })
       .finally(() => setLoadingSlots(false));
-  }, [profile, selectedServiceIds, selectedDate]);
+  }, [profile, selectedServiceIds, selectedDate, selectedMembroId]);
 
   async function handleSharePage() {
     if (!profile) return;
@@ -231,6 +237,7 @@ export function PublicProfilePage() {
 
       const res = await createPublicBooking(profile.slug, {
         servicoIds: selectedServiceIds,
+        membroEquipeId: (profile.equipe?.length || 0) > 1 ? selectedMembroId : undefined,
         data: selectedDate,
         hora: selectedHora,
         nome,
@@ -255,7 +262,12 @@ export function PublicProfilePage() {
       if (err instanceof ApiError) {
         setBookingError(err.message);
         if (err.status === 409) {
-          fetchAvailableSlots(profile.slug, selectedDate, selectedServiceIds)
+          fetchAvailableSlots(
+            profile.slug,
+            selectedDate,
+            selectedServiceIds,
+            (profile.equipe?.length || 0) > 1 ? selectedMembroId : undefined
+          )
             .then(({ slots: available }) => {
               setSlots(available);
               setSelectedHora('');
@@ -1109,6 +1121,63 @@ export function PublicProfilePage() {
                   className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
                 >
                   {bookingError}
+                </div>
+              )}
+
+              {profile.equipe && profile.equipe.length > 1 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-[#1F1918]">
+                    Com quem você quer agendar?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMembroId('qualquer')}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                        selectedMembroId === 'qualquer'
+                          ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                          : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918] hover:border-[#C98A5B]'
+                      }`}
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#B81D4E]">
+                        ★
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate">Tanto faz</span>
+                        <span className="block text-[10px] font-normal text-[#635652]">
+                          Primeira livre
+                        </span>
+                      </span>
+                    </button>
+                    {profile.equipe.map((m) => {
+                      const memberId = m._id || 'owner';
+                      const active = selectedMembroId === memberId;
+                      return (
+                        <button
+                          key={memberId}
+                          type="button"
+                          onClick={() => setSelectedMembroId(memberId)}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                            active
+                              ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                              : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#1F1918] hover:border-[#C98A5B]'
+                          }`}
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#1F1918]">
+                            {m.nome.trim().slice(0, 2).toUpperCase()}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate">{m.nome}</span>
+                            {m.cargo && (
+                              <span className="block truncate text-[10px] font-normal text-[#635652]">
+                                {m.cargo}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 

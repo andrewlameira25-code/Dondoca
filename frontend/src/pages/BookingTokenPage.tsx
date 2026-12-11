@@ -248,6 +248,12 @@ export function BookingTokenPage() {
               <span className="text-[#635652]">Serviço</span>
               <strong className="text-[#1F1918]">{booking.servico.nome}</strong>
             </div>
+            {booking.membroEquipeNome && (
+              <div className="flex items-center justify-between">
+                <span className="text-[#635652]">Profissional</span>
+                <strong className="text-[#B81D4E]">{booking.membroEquipeNome}</strong>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-[#635652]">Valor total</span>
               <strong className="text-[#1F1918]">{formatCurrency(booking.servico.preco)}</strong>

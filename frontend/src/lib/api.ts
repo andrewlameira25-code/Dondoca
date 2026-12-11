@@ -140,6 +140,8 @@ export interface BookingSummary {
   expiraConfirmacaoEm?: string;
   horasParaConfirmar?: number;
   clienteNome?: string;
+  membroEquipeId?: string | null;
+  membroEquipeNome?: string | null;
   tokenConfirmacao?: string;
   modalidade?: 'espaco_proprio' | 'domicilio';
   enderecoDomicilio?: string;
@@ -172,13 +174,17 @@ export interface BookingSummary {
 export async function fetchAvailableSlots(
   slug: string,
   data: string,
-  servicoIdOrIds: string | string[]
+  servicoIdOrIds: string | string[],
+  membroId?: string
 ): Promise<{ slots: AvailableSlot[]; pausadaAte?: string }> {
   const qsParams = new URLSearchParams({ data });
   if (Array.isArray(servicoIdOrIds)) {
     qsParams.set('servicoIds', servicoIdOrIds.join(','));
   } else {
     qsParams.set('servicoId', servicoIdOrIds);
+  }
+  if (membroId) {
+    qsParams.set('membroId', membroId);
   }
   return request(`/public/m/${encodeURIComponent(slug)}/slots?${qsParams.toString()}`, {
     method: 'GET'
@@ -190,6 +196,7 @@ export async function createPublicBooking(
   payload: {
     servicoId?: string;
     servicoIds?: string[];
+    membroEquipeId?: string;
     data: string;
     hora: string;
     nome: string;
@@ -239,6 +246,8 @@ export interface ProBookingItem {
   status: 'pendente' | 'confirmado' | 'concluido' | 'cancelado' | 'falta';
   dataHora: string;
   dataFim: string;
+  membroEquipeId?: string;
+  membroEquipeNome?: string;
   modalidade?: 'espaco_proprio' | 'domicilio';
   enderecoDomicilio?: string;
   respostasPreTriagem?: { pergunta: string; resposta: string }[];
@@ -280,6 +289,8 @@ export interface CaixaResumo {
 
 export interface BloqueioItem {
   _id: string;
+  membroEquipeId?: string | null;
+  membroEquipeNome?: string;
   inicio: string;
   fim: string;
   motivo?: string;
@@ -296,14 +307,19 @@ export interface ClienteItem {
 }
 
 export async function fetchProBookings(
-  data?: string
+  data?: string,
+  membroEquipeId?: string
 ): Promise<{ data: string; agendamentos: ProBookingItem[] }> {
-  const qs = data ? `?data=${encodeURIComponent(data)}` : '';
+  const params = new URLSearchParams();
+  if (data) params.set('data', data);
+  if (membroEquipeId && membroEquipeId !== 'todas') params.set('membroEquipeId', membroEquipeId);
+  const qs = params.toString() ? `?${params.toString()}` : '';
   return request(`/pro/agendamentos${qs}`, { method: 'GET' }, true);
 }
 
 export async function createManualBooking(payload: {
   servicoId: string;
+  membroEquipeId?: string;
   data: string;
   hora: string;
   nomeCliente: string;
@@ -349,6 +365,7 @@ export async function createBloqueio(payload: {
   horaInicio: string;
   horaFim: string;
   motivo?: string;
+  membroEquipeId?: string | null;
 }): Promise<{ bloqueio: BloqueioItem }> {
   return request('/pro/bloqueios', { method: 'POST', body: JSON.stringify(payload) }, true);
 }

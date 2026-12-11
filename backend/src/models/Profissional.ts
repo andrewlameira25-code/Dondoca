@@ -13,6 +13,15 @@ export type CategoriaProfissional =
 
 export type ModalidadeAtendimento = 'espaco_proprio' | 'domicilio' | 'ambos';
 
+export interface IMembroEquipe {
+  _id?: Types.ObjectId;
+  nome: string;
+  cargo?: string;
+  fotoUrl?: string;
+  ativo: boolean;
+  isProprietaria: boolean;
+}
+
 export interface IServico {
   _id?: Types.ObjectId;
   nome: string;
@@ -104,6 +113,7 @@ export interface IProfissional extends Document {
   portfolio: IPortfolioItem[];
   paginaConfig: IPaginaConfig;
   categoriasServicos?: string[];
+  equipe?: IMembroEquipe[];
   servicos: IServico[];
   horariosFuncionamento: HorariosFuncionamento;
   configAgenda: {
@@ -158,6 +168,17 @@ export function getDefaultHorarios(): HorariosFuncionamento {
     '6': { ativo: true, inicio: '09:00', fim: '16:00' } // Sábado
   };
 }
+
+const MembroEquipeSchema = new Schema<IMembroEquipe>(
+  {
+    nome: { type: String, required: true, trim: true, maxlength: 80 },
+    cargo: { type: String, trim: true, maxlength: 60, default: '' },
+    fotoUrl: { type: String, trim: true, default: '' },
+    ativo: { type: Boolean, default: true },
+    isProprietaria: { type: Boolean, default: false }
+  },
+  { _id: true }
+);
 
 const ServicoSchema = new Schema<IServico>(
   {
@@ -222,6 +243,7 @@ const ProfissionalSchema = new Schema<IProfissional>(
       default: getDefaultPaginaConfig
     },
     categoriasServicos: { type: [String], default: [] },
+    equipe: { type: [MembroEquipeSchema], default: [] },
     servicos: { type: [ServicoSchema], default: [] },
     horariosFuncionamento: {
       type: Schema.Types.Mixed,

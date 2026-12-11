@@ -16,6 +16,13 @@ import {
   isInfinitePayConfigured
 } from '../services/infinitepay.service';
 import { getBelemDayBounds, parseBelemDateTime } from '../services/slots.service';
+import {
+  doesBookingBelongToMember,
+  getActiveEquipe,
+  getNormalizedEquipe,
+  getOwnerMember,
+  selectAvailableMemberForBooking
+} from '../services/team.service';
 import { savePushSubscription, sendPushToClient, sendPushToEndpoint } from '../services/push.service';
 import { normalizeWhatsappBR } from '../utils/slug';
 
@@ -47,7 +54,8 @@ const createBloqueioSchema = z.object({
   data: z.string().regex(dateRegex, 'Data inválida (YYYY-MM-DD)'),
   horaInicio: z.string().regex(timeRegex, 'Hora inicial inválida (HH:mm)'),
   horaFim: z.string().regex(timeRegex, 'Hora final inválida (HH:mm)'),
-  motivo: z.string().trim().max(140).optional().default('')
+  motivo: z.string().trim().max(140).optional().default(''),
+  membroEquipeId: z.string().trim().max(40).optional().nullable()
 });
 
 const addNotaSchema = z.object({
@@ -56,6 +64,7 @@ const addNotaSchema = z.object({
 
 const createManualBookingSchema = z.object({
   servicoId: z.string().min(1, 'Selecione um serviço'),
+  membroEquipeId: z.string().trim().max(40).optional(),
   data: z.string().regex(dateRegex, 'Data inválida (YYYY-MM-DD)'),
   hora: z.string().regex(timeRegex, 'Horário inválido (HH:mm)'),
   nomeCliente: z.string().trim().min(2, 'Informe o nome da cliente').max(100),
@@ -82,13 +91,33 @@ proPanelRouter.get('/agendamentos', async (req: AuthenticatedRequest, res, next)
       fim = bounds.fim;
     }
 
-    const agendamentos = await AgendamentoModel.find({
-      profissionalId: req.tenantId,
-      dataHora: { $gte: inicio, $lte: fim }
-    })
-      .populate('clienteId', 'nome whatsapp faltas notas')
-      .sort({ dataHora: 1 })
-      .lean();
+    const [agendamentosRaw, proDoc] = await Promise.all([
+      AgendamentoModel.find({
+        profissionalId: req.tenantId,
+        dataHora: { $gte: inicio, $lte: fim }
+      })
+        .populate('clienteId', 'nome whatsapp faltas notas')
+        .sort({ dataHora: 1 })
+        .lean(),
+      ProfissionalModel.findById(req.tenantId).select('nome fotoUrl equipe').lean()
+    ]);
+
+    const membroFiltro =
+      typeof req.query.membroEquipeId === 'string' && req.query.membroEquipeId.trim()
+        ? req.query.membroEquipeId.trim()
+        : '';
+
+    let agendamentos = agendamentosRaw;
+    if (membroFiltro && membroFiltro !== 'todas' && proDoc) {
+      const equipe = getNormalizedEquipe(proDoc);
+      const owner = getOwnerMember(proDoc);
+      const target = equipe.find((m) => m._id === membroFiltro);
+      if (target) {
+        agendamentos = agendamentosRaw.filter((a) =>
+          doesBookingBelongToMember(a.membroEquipeId, target, owner._id)
+        );
+      }
+    }
 
     res.json({ data: dataParam, agendamentos });
   } catch (err) {
@@ -114,7 +143,7 @@ proPanelRouter.post('/agendamentos/manual', async (req: AuthenticatedRequest, re
       return;
     }
 
-    const { servicoId, data, hora, nomeCliente, status } = parsed.data;
+    const { servicoId, membroEquipeId, data, hora, nomeCliente, status } = parsed.data;
     const whatsapp = normalizeWhatsappBR(parsed.data.whatsappCliente);
     if (whatsapp.length < 12) {
       res.status(400).json({
@@ -133,17 +162,42 @@ proPanelRouter.post('/agendamentos/manual', async (req: AuthenticatedRequest, re
     const dataHora = parseBelemDateTime(data, hora);
     const dataFim = new Date(dataHora.getTime() + servico.duracaoMin * 60 * 1000);
 
-    const conflito = await AgendamentoModel.exists({
-      profissionalId: profissional._id,
-      status: { $in: ['pendente', 'confirmado'] },
-      dataHora: { $lt: dataFim },
-      dataFim: { $gt: dataHora }
+    const activeMembers = getActiveEquipe(profissional);
+    const ownerMember = getOwnerMember(profissional);
+    const dayBounds = getBelemDayBounds(data);
+
+    const [dayBookings, dayBloqueios] = await Promise.all([
+      AgendamentoModel.find({
+        profissionalId: profissional._id,
+        status: { $in: ['pendente', 'confirmado'] },
+        dataHora: { $lt: dayBounds.fim },
+        dataFim: { $gt: dayBounds.inicio }
+      })
+        .select('dataHora dataFim membroEquipeId')
+        .lean(),
+      BloqueioAgendaModel.find({
+        profissionalId: profissional._id,
+        inicio: { $lt: dayBounds.fim },
+        fim: { $gt: dayBounds.inicio }
+      })
+        .select('inicio fim membroEquipeId')
+        .lean()
+    ]);
+
+    const assignedMember = selectAvailableMemberForBooking({
+      activeMembers,
+      ownerId: ownerMember._id,
+      requestedMemberId: membroEquipeId || ownerMember._id,
+      start: dataHora,
+      end: dataFim,
+      dayBookings,
+      dayBloqueios
     });
 
-    if (conflito) {
+    if (!assignedMember) {
       res.status(409).json({
         error: 'SLOT_CONFLICT',
-        message: 'Já existe um atendimento marcado nesse horário. Escolha outro ou cancele o anterior.'
+        message: 'Já existe um atendimento ou bloqueio nesse horário para esta profissional.'
       });
       return;
     }
@@ -164,6 +218,8 @@ proPanelRouter.post('/agendamentos/manual', async (req: AuthenticatedRequest, re
 
     const agendamento = await AgendamentoModel.create({
       profissionalId: profissional._id,
+      membroEquipeId: assignedMember._id,
+      membroEquipeNome: assignedMember.nome,
       clienteId: cliente._id,
       servicoSnapshot: {
         servicoId: String(servico._id),
@@ -455,8 +511,26 @@ proPanelRouter.post('/bloqueios', async (req: AuthenticatedRequest, res, next) =
       return;
     }
 
+    let membroEquipeId: string | null = null;
+    let membroEquipeNome = '';
+    if (parsed.data.membroEquipeId && parsed.data.membroEquipeId !== 'todos') {
+      const proDoc = await ProfissionalModel.findById(req.tenantId)
+        .select('nome fotoUrl equipe')
+        .lean();
+      if (proDoc) {
+        const equipe = getNormalizedEquipe(proDoc);
+        const found = equipe.find((m) => m._id === parsed.data.membroEquipeId);
+        if (found) {
+          membroEquipeId = found._id;
+          membroEquipeNome = found.nome;
+        }
+      }
+    }
+
     const bloqueio = await BloqueioAgendaModel.create({
       profissionalId: req.tenantId,
+      membroEquipeId,
+      membroEquipeNome: membroEquipeNome || undefined,
       inicio,
       fim,
       motivo: parsed.data.motivo || undefined
@@ -835,18 +909,46 @@ proPanelRouter.patch('/agendamentos/:id/reagendar', async (req: AuthenticatedReq
     const dataHora = parseBelemDateTime(parsed.data.data, parsed.data.hora);
     const dataFim = new Date(dataHora.getTime() + agendamento.servicoSnapshot.duracaoMin * 60 * 1000);
 
-    const conflito = await AgendamentoModel.exists({
-      _id: { $ne: agendamento._id },
-      profissionalId: req.tenantId,
-      status: { $in: ['pendente', 'confirmado'] },
-      dataHora: { $lt: dataFim },
-      dataFim: { $gt: dataHora }
+    const proDoc = await ProfissionalModel.findById(req.tenantId)
+      .select('nome fotoUrl equipe')
+      .lean();
+    const activeMembers = proDoc ? getActiveEquipe(proDoc) : [];
+    const ownerMember = proDoc ? getOwnerMember(proDoc) : { _id: 'owner', nome: 'Proprietária', cargo: '', fotoUrl: '', ativo: true, isProprietaria: true };
+    const dayBounds = getBelemDayBounds(parsed.data.data);
+
+    const [dayBookings, dayBloqueios] = await Promise.all([
+      AgendamentoModel.find({
+        _id: { $ne: agendamento._id },
+        profissionalId: req.tenantId,
+        status: { $in: ['pendente', 'confirmado'] },
+        dataHora: { $lt: dayBounds.fim },
+        dataFim: { $gt: dayBounds.inicio }
+      })
+        .select('dataHora dataFim membroEquipeId')
+        .lean(),
+      BloqueioAgendaModel.find({
+        profissionalId: req.tenantId,
+        inicio: { $lt: dayBounds.fim },
+        fim: { $gt: dayBounds.inicio }
+      })
+        .select('inicio fim membroEquipeId')
+        .lean()
+    ]);
+
+    const selected = selectAvailableMemberForBooking({
+      activeMembers: activeMembers.length > 0 ? activeMembers : [ownerMember],
+      ownerId: ownerMember._id,
+      requestedMemberId: agendamento.membroEquipeId || ownerMember._id,
+      start: dataHora,
+      end: dataFim,
+      dayBookings,
+      dayBloqueios
     });
 
-    if (conflito) {
+    if (!selected) {
       res.status(409).json({
         error: 'SLOT_CONFLICT',
-        message: 'Já existe outro atendimento marcado nesse horário.'
+        message: 'Já existe outro atendimento ou bloqueio nesse horário para esta profissional.'
       });
       return;
     }

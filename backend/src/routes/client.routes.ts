@@ -216,6 +216,7 @@ clientRouter.get(
           status: item.status,
           dataHora: item.dataHora,
           dataFim: item.dataFim,
+          membroEquipeNome: item.membroEquipeNome || null,
           tokenConfirmacao: item.tokenConfirmacao,
           modalidade: item.modalidade || 'espaco_proprio',
           enderecoDomicilio: item.enderecoDomicilio,

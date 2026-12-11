@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth';
 import { MensagemLogModel } from '../models/MensagemLog';
@@ -7,6 +8,7 @@ import {
   getDefaultPaginaConfig,
   ProfissionalModel
 } from '../models/Profissional';
+import { getNormalizedEquipe, MAX_EQUIPE_PROFISSIONAIS } from '../services/team.service';
 import { slugify } from '../utils/slug';
 import { proPanelRouter } from './pro-panel.routes';
 import { proWhatsappRouter } from './pro-whatsapp.routes';
@@ -58,6 +60,15 @@ const paginaConfigSchema = z.object({
   blocosOcultos: z.array(blocoPaginaEnum).max(6).optional()
 });
 
+const membroEquipeSchema = z.object({
+  _id: z.string().optional(),
+  nome: z.string().trim().min(2, 'Informe o nome da profissional').max(80),
+  cargo: z.string().trim().max(60).optional().default(''),
+  fotoUrl: imageStringSchema.optional().default(''),
+  ativo: z.boolean().optional().default(true),
+  isProprietaria: z.boolean().optional().default(false)
+});
+
 const servicoSchema = z.object({
   _id: z.string().optional(),
   nome: z.string().trim().min(2).max(80),
@@ -105,6 +116,7 @@ const updateProfileSchema = z.object({
   portfolio: z.array(portfolioItemSchema).max(12).optional(),
   paginaConfig: paginaConfigSchema.optional(),
   categoriasServicos: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  equipe: z.array(membroEquipeSchema).min(1).max(MAX_EQUIPE_PROFISSIONAIS).optional(),
   servicos: z.array(servicoSchema).max(40).optional(),
   horariosFuncionamento: z.record(z.enum(['0', '1', '2', '3', '4', '5', '6']), horarioDiaSchema).optional(),
   onboardingConcluido: z.boolean().optional(),
@@ -137,7 +149,12 @@ proRouter.get('/me', async (req: AuthenticatedRequest, res, next) => {
       return;
     }
 
-    res.json({ profissional });
+    res.json({
+      profissional: {
+        ...profissional,
+        equipe: getNormalizedEquipe(profissional)
+      }
+    });
   } catch (err) {
     next(err);
   }
@@ -243,6 +260,31 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
       }
       profissional.categoriasServicos = uniqueCats;
     }
+    if (data.equipe !== undefined) {
+      const normalizedList = data.equipe.slice(0, MAX_EQUIPE_PROFISSIONAIS).map((m, idx) => {
+        const validObjectId =
+          m._id && mongoose.Types.ObjectId.isValid(m._id)
+            ? new mongoose.Types.ObjectId(m._id)
+            : new mongoose.Types.ObjectId();
+        return {
+          _id: validObjectId,
+          nome: m.nome.trim(),
+          cargo: (m.cargo || '').trim(),
+          fotoUrl: (m.fotoUrl || '').trim(),
+          ativo: Boolean(m.isProprietaria) ? true : m.ativo !== false,
+          isProprietaria: Boolean(m.isProprietaria)
+        };
+      });
+
+      if (!normalizedList.some((m) => m.isProprietaria)) {
+        normalizedList[0].isProprietaria = true;
+        normalizedList[0].ativo = true;
+      }
+
+      // Garante a proprietária sempre em 1º lugar
+      normalizedList.sort((a, b) => Number(b.isProprietaria) - Number(a.isProprietaria));
+      profissional.equipe = normalizedList;
+    }
     if (data.servicos !== undefined) {
       profissional.servicos = data.servicos.map((s, idx) => ({
         nome: s.nome,
@@ -290,7 +332,12 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
     }
 
     await profissional.save();
-    res.json({ profissional });
+    res.json({
+      profissional: {
+        ...profissional,
+        equipe: getNormalizedEquipe(profissional)
+      }
+    });
   } catch (err) {
     next(err);
   }

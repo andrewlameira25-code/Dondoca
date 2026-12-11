@@ -5,6 +5,8 @@ export type AgendamentoOrigem = 'link_proprio' | 'hub' | 'qr' | 'manual';
 
 export interface IAgendamento extends Document {
   profissionalId: Types.ObjectId;
+  membroEquipeId?: string;
+  membroEquipeNome?: string;
   clienteId: Types.ObjectId;
   servicoSnapshot: {
     servicoId?: string;
@@ -54,6 +56,8 @@ const AgendamentoSchema = new Schema<IAgendamento>(
       required: true,
       index: true
     },
+    membroEquipeId: { type: String, trim: true, index: true },
+    membroEquipeNome: { type: String, trim: true, maxlength: 80 },
     clienteId: {
       type: Schema.Types.ObjectId,
       ref: 'Cliente',

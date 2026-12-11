@@ -3,6 +3,15 @@ import { CategoriaProfissional } from '../data/categorias';
 export type { CategoriaProfissional };
 export type ModalidadeAtendimento = 'espaco_proprio' | 'domicilio' | 'ambos';
 
+export interface MembroEquipe {
+  _id?: string;
+  nome: string;
+  cargo?: string;
+  fotoUrl?: string;
+  ativo: boolean;
+  isProprietaria: boolean;
+}
+
 export interface Servico {
   _id?: string;
   nome: string;
@@ -106,6 +115,7 @@ export interface Profissional {
   paginaConfig?: PaginaConfig;
   configAgenda?: ConfigAgenda;
   categoriasServicos?: string[];
+  equipe?: MembroEquipe[];
   servicos: Servico[];
   horariosFuncionamento: HorariosFuncionamento;
   statusAssinatura: 'trial' | 'free' | 'pro' | 'pro_plus' | 'suspenso';
@@ -121,6 +131,7 @@ export interface PublicProfissional {
   nomeFantasia: string;
   categoria?: CategoriaProfissional;
   categoriasServicos?: string[];
+  equipe?: MembroEquipe[];
   slug: string;
   fotoUrl?: string;
   capaUrl?: string;

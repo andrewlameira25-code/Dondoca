@@ -21,6 +21,12 @@ import {
   getBelemDayOfWeek,
   parseBelemDateTime
 } from '../services/slots.service';
+import {
+  calculateTeamAvailableSlots,
+  getActiveEquipe,
+  getOwnerMember,
+  selectAvailableMemberForBooking
+} from '../services/team.service';
 import { sendAndLogWhatsApp } from '../services/whatsapp.service';
 import { normalizeWhatsappBR, slugify } from '../utils/slug';
 
@@ -53,6 +59,7 @@ const createBookingSchema = z
   .object({
     servicoId: z.string().min(1).optional(),
     servicoIds: z.array(z.string().min(1)).min(1).max(6).optional(),
+    membroEquipeId: z.string().trim().max(40).optional(),
     data: z.string().regex(dateRegex, 'Data inválida (use YYYY-MM-DD)'),
   hora: z.string().regex(timeRegex, 'Horário inválido (use HH:mm)'),
   nome: z.string().trim().min(2, 'Informe seu nome').max(100),
@@ -364,6 +371,7 @@ publicRouter.get('/m/:slug', async (req, res, next) => {
         totalAvaliacoes: profissional.totalAvaliacoes,
         avaliacoesRecentes,
         categoriasServicos: profissional.categoriasServicos || [],
+        equipe: getActiveEquipe(profissional),
         servicos: servicosAtivos,
         portfolio: (profissional.portfolio || []).slice(0, maxPhotos),
         paginaConfig,
@@ -445,31 +453,36 @@ publicRouter.get('/m/:slug/slots', async (req, res, next) => {
           }
         ]
       })
-        .select('dataHora dataFim')
+        .select('dataHora dataFim membroEquipeId')
         .lean(),
       BloqueioAgendaModel.find({
         profissionalId: profissional._id,
         inicio: { $lt: dayBounds.fim },
         fim: { $gt: dayBounds.inicio }
       })
-        .select('inicio fim')
+        .select('inicio fim membroEquipeId')
         .lean()
     ]);
 
-    const occupiedIntervals = [
-      ...agendamentos.map((a) => ({ inicio: new Date(a.dataHora), fim: new Date(a.dataFim) })),
-      ...bloqueios.map((b) => ({ inicio: new Date(b.inicio), fim: new Date(b.fim) }))
-    ];
-
     const bufferMin = profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0;
+    const activeMembers = getActiveEquipe(profissional);
+    const ownerMember = getOwnerMember(profissional);
+    const requestedMemberId =
+      typeof req.query.membroId === 'string' && req.query.membroId.trim()
+        ? req.query.membroId.trim()
+        : undefined;
 
-    const slots = calculateAvailableSlots({
+    const slots = calculateTeamAvailableSlots({
       dateYMD: data,
       horarioDia,
       duracaoMin: duracaoTotalMin,
       bufferMin,
-      occupiedIntervals,
-      now
+      now,
+      activeMembers,
+      ownerId: ownerMember._id,
+      requestedMemberId,
+      bookings: agendamentos,
+      bloqueios
     });
 
     res.json({ slots });
@@ -502,6 +515,7 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     const {
       servicoId,
       servicoIds,
+      membroEquipeId,
       data,
       hora,
       nome,
@@ -583,15 +597,18 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       return;
     }
 
-    // Valida contra horário de funcionamento + almoço + bloqueios + conflitos ativos (RF11 + buffer RF42)
+    // Valida contra horário de funcionamento + almoço + bloqueios + conflitos por profissional da equipe
     const dayOfWeek = getBelemDayOfWeek(data);
     const horarioDia = profissional.horariosFuncionamento?.[dayOfWeek];
+    const dayBounds = getBelemDayBounds(data);
+    const activeMembers = getActiveEquipe(profissional);
+    const ownerMember = getOwnerMember(profissional);
 
-    const [conflitoAgendamento, conflitoBloqueio] = await Promise.all([
-      AgendamentoModel.exists({
+    const [dayBookings, dayBloqueios] = await Promise.all([
+      AgendamentoModel.find({
         profissionalId: profissional._id,
-        dataHora: { $lt: dataFimComBuffer },
-        dataFim: { $gt: dataHoraMenosBuffer },
+        dataHora: { $lt: dayBounds.fim },
+        dataFim: { $gt: dayBounds.inicio },
         $or: [
           { status: 'confirmado' },
           {
@@ -599,12 +616,16 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
             $or: [{ expiraConfirmacaoEm: { $gt: now } }, { expiraConfirmacaoEm: null }]
           }
         ]
-      }),
-      BloqueioAgendaModel.exists({
-        profissionalId: profissional._id,
-        inicio: { $lt: dataFimComBuffer },
-        fim: { $gt: dataHora }
       })
+        .select('dataHora dataFim membroEquipeId')
+        .lean(),
+      BloqueioAgendaModel.find({
+        profissionalId: profissional._id,
+        inicio: { $lt: dayBounds.fim },
+        fim: { $gt: dayBounds.inicio }
+      })
+        .select('inicio fim membroEquipeId')
+        .lean()
     ]);
 
     const slotsDoDia = calculateAvailableSlots({
@@ -617,7 +638,17 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
 
     const slotDentroDoExpediente = slotsDoDia.some((s) => s.hora === hora);
 
-    if (!slotDentroDoExpediente || conflitoAgendamento || conflitoBloqueio) {
+    const assignedMember = selectAvailableMemberForBooking({
+      activeMembers,
+      ownerId: ownerMember._id,
+      requestedMemberId: membroEquipeId,
+      start: dataHoraMenosBuffer,
+      end: dataFimComBuffer,
+      dayBookings,
+      dayBloqueios
+    });
+
+    if (!slotDentroDoExpediente || !assignedMember) {
       res.status(409).json({
         error: 'SLOT_CONFLICT',
         message: 'Esse horário acabou de ser preenchido ou não está mais disponível. Escolha outro.'
@@ -656,6 +687,8 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
 
     const agendamento = await AgendamentoModel.create({
       profissionalId: profissional._id,
+      membroEquipeId: assignedMember._id,
+      membroEquipeNome: assignedMember.nome,
       clienteId: cliente._id,
       servicoSnapshot: {
         servicoId: String(servico._id),
@@ -705,6 +738,9 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
     const clientAreaUrl = `${frontendBase}/cliente`;
     const dataFormatada = formatBelemDateTimePtBR(dataHora);
 
+    const hasMultiEquipe = activeMembers.length > 1;
+    const proInfoText = hasMultiEquipe ? ` com ${assignedMember.nome}` : '';
+
     await sendAndLogWhatsApp({
       profissionalId: profissional._id,
       agendamentoId: agendamento._id,
@@ -712,12 +748,12 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
       tipo: 'confirmacao',
       templateName: 'confirmacao_agendamento',
       templateParams: [nome, profissional.nomeFantasia, servico.nome, dataFormatada, confirmUrl],
-      text: `Oi ${nome}! Aqui é da agenda da ${profissional.nomeFantasia}. Recebemos seu pedido de ${servico.nome} para ${dataFormatada}. Confirme em até ${horasParaConfirmar}h: ${confirmUrl}\n\nAcompanhe todos os seus horários em: ${clientAreaUrl}`
+      text: `Oi ${nome}! Aqui é da agenda da ${profissional.nomeFantasia}. Recebemos seu pedido de ${servico.nome}${proInfoText} para ${dataFormatada}. Confirme em até ${horasParaConfirmar}h: ${confirmUrl}\n\nAcompanhe todos os seus horários em: ${clientAreaUrl}`
     });
 
     await sendPushToPro(profissional._id, {
       title: `Novo agendamento — ${profissional.nomeFantasia}`,
-      body: `${nome} pediu ${servico.nome} para ${dataFormatada}.`,
+      body: `${nome} pediu ${servico.nome}${proInfoText} para ${dataFormatada}.`,
       url: '/painel',
       tag: `booking-${agendamento.id}`
     });
@@ -737,6 +773,8 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
         expiraConfirmacaoEm: agendamento.expiraConfirmacaoEm,
         horasParaConfirmar,
         servico: agendamento.servicoSnapshot,
+        membroEquipeId: agendamento.membroEquipeId,
+        membroEquipeNome: agendamento.membroEquipeNome,
         tokenConfirmacao,
         profissional: {
           nomeFantasia: profissional.nomeFantasia,
@@ -753,7 +791,7 @@ publicRouter.post('/m/:slug/agendamentos', async (req, res, next) => {
 publicRouter.get('/agendamentos/:token', async (req, res, next) => {
   try {
     const agendamento = await AgendamentoModel.findOne({ tokenConfirmacao: req.params.token })
-      .populate('profissionalId', 'nomeFantasia slug bairro rua temaCor whatsapp configAgenda')
+      .populate('profissionalId', 'nome nomeFantasia slug bairro rua temaCor whatsapp configAgenda equipe')
       .populate('clienteId', 'nome')
       .lean();
 
@@ -763,15 +801,18 @@ publicRouter.get('/agendamentos/:token', async (req, res, next) => {
     }
 
     const pro = agendamento.profissionalId as unknown as {
+      nome?: string;
       nomeFantasia: string;
       slug: string;
       bairro: string;
       rua?: string;
       temaCor: string;
       whatsapp: string;
+      equipe?: { _id?: unknown; nome: string; ativo: boolean; isProprietaria: boolean }[];
       configAgenda?: { limiteCancelamentoHoras?: number; chavePix?: string };
     };
     const cli = agendamento.clienteId as unknown as { nome: string };
+    const activeEquipeCount = getActiveEquipe(pro as never).length;
 
     res.json({
       agendamento: {
@@ -781,6 +822,8 @@ publicRouter.get('/agendamentos/:token', async (req, res, next) => {
         dataFim: agendamento.dataFim,
         expiraConfirmacaoEm: agendamento.expiraConfirmacaoEm,
         servico: agendamento.servicoSnapshot,
+        membroEquipeId: agendamento.membroEquipeId || null,
+        membroEquipeNome: activeEquipeCount > 1 ? agendamento.membroEquipeNome || null : null,
         modalidade: agendamento.modalidade || 'espaco_proprio',
         enderecoDomicilio: agendamento.enderecoDomicilio,
         respostasPreTriagem: agendamento.respostasPreTriagem || [],
@@ -1121,55 +1164,54 @@ publicRouter.patch('/agendamentos/:token/reagendar', async (req, res, next) => {
     }
 
     const { inicio, fim } = getBelemDayBounds(parsed.data.data);
-    const [conflitoAgendamento, conflitoBloqueio] = await Promise.all([
-      AgendamentoModel.exists({
-        _id: { $ne: agendamento._id },
-        profissionalId: profissional._id,
-        status: { $in: ['pendente', 'confirmado'] },
-        dataHora: { $lt: dataFim },
-        dataFim: { $gt: dataHora }
-      }),
-      BloqueioAgendaModel.exists({
-        profissionalId: profissional._id,
-        inicio: { $lt: dataFim },
-        fim: { $gt: dataHora }
-      })
-    ]);
-
     const dayOfWeek = getBelemDayOfWeek(parsed.data.data);
+    const activeMembers = getActiveEquipe(profissional);
+    const ownerMember = getOwnerMember(profissional);
+    const targetMemberId = agendamento.membroEquipeId || ownerMember._id;
+
     const [outrosDia, bloqueiosDia] = await Promise.all([
       AgendamentoModel.find({
         _id: { $ne: agendamento._id },
         profissionalId: profissional._id,
         status: { $in: ['pendente', 'confirmado'] },
-        dataHora: { $gte: inicio, $lte: fim }
+        dataHora: { $lt: fim },
+        dataFim: { $gt: inicio }
       })
-        .select('dataHora dataFim')
+        .select('dataHora dataFim membroEquipeId')
         .lean(),
       BloqueioAgendaModel.find({
         profissionalId: profissional._id,
-        inicio: { $lte: fim },
-        fim: { $gte: inicio }
+        inicio: { $lt: fim },
+        fim: { $gt: inicio }
       })
-        .select('inicio fim')
+        .select('inicio fim membroEquipeId')
         .lean()
     ]);
 
-    const occupiedIntervals = [
-      ...outrosDia.map((b) => ({ inicio: b.dataHora, fim: b.dataFim })),
-      ...bloqueiosDia.map((b) => ({ inicio: b.inicio, fim: b.fim }))
-    ];
-
-    const slotsLivres = calculateAvailableSlots({
+    const slotsLivres = calculateTeamAvailableSlots({
       dateYMD: parsed.data.data,
       horarioDia: profissional.horariosFuncionamento?.[dayOfWeek],
       duracaoMin: agendamento.servicoSnapshot.duracaoMin,
       bufferMin: profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0,
-      occupiedIntervals,
-      now
+      now,
+      activeMembers,
+      ownerId: ownerMember._id,
+      requestedMemberId: targetMemberId,
+      bookings: outrosDia,
+      bloqueios: bloqueiosDia
     });
 
-    if (!slotsLivres.some((s) => s.hora === parsed.data.hora) || conflitoAgendamento || conflitoBloqueio) {
+    const selectedForReschedule = selectAvailableMemberForBooking({
+      activeMembers,
+      ownerId: ownerMember._id,
+      requestedMemberId: targetMemberId,
+      start: dataHora,
+      end: dataFim,
+      dayBookings: outrosDia,
+      dayBloqueios: bloqueiosDia
+    });
+
+    if (!slotsLivres.some((s) => s.hora === parsed.data.hora) || !selectedForReschedule) {
       res.status(409).json({
         error: 'SLOT_CONFLICT',
         message: 'Esse novo horário não está disponível. Escolha outro horário livre.'

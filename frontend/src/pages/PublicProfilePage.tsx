@@ -3,13 +3,17 @@ import {
   BadgeCheck,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronRight,
   Clock,
   CreditCard,
   Instagram,
   MapPin,
   MessageCircle,
   Share2,
+  ShoppingCart,
   Star,
+  Trash2,
   X
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
@@ -113,7 +117,8 @@ export function PublicProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
-  const [selectedCategoriaFiltro, setSelectedCategoriaFiltro] = useState<string>('__all__');
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+  const [cartOpen, setCartOpen] = useState(false);
   const [lightboxPhoto, setLightboxPhoto] = useState<PortfolioItem | null>(null);
 
   // Modal de agendamento (suporta 1 serviço ou Combo com múltiplos serviços)
@@ -364,22 +369,38 @@ export function PublicProfilePage() {
         }
       }
 
-      const visibleGroups =
-        selectedCategoriaFiltro === '__all__'
-          ? orderedGroups
-          : orderedGroups.filter(
-              (g) => g.nome.toLowerCase() === selectedCategoriaFiltro.toLowerCase()
-            );
+      const allExpanded =
+        orderedGroups.length > 0 &&
+        orderedGroups.every((g) => Boolean(expandedCategories[g.nome]));
+
+      const toggleCategory = (catName: string) => {
+        setExpandedCategories((prev) => ({
+          ...prev,
+          [catName]: !prev[catName]
+        }));
+      };
+
+      const toggleAllCategories = () => {
+        if (allExpanded) {
+          setExpandedCategories({});
+        } else {
+          const next: Record<string, boolean> = {};
+          for (const g of orderedGroups) {
+            next[g.nome] = true;
+          }
+          setExpandedCategories(next);
+        }
+      };
 
       const renderServicoCard = (servico: Servico, idx: number) => {
-        const inCombo = Boolean(
+        const inCart = Boolean(
           servico._id && comboServices.some((c) => c._id === servico._id)
         );
         return (
           <div
             key={servico._id || `${servico.nome}-${idx}`}
             className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
-              inCombo
+              inCart
                 ? 'border-[#B81D4E] bg-[#FFF7F9]'
                 : 'border-[#EAE2DA] bg-[#FAF7F4] hover:border-[#C98A5B]'
             }`}
@@ -404,7 +425,7 @@ export function PublicProfilePage() {
                 type="button"
                 onClick={() => {
                   if (!servico._id) return;
-                  const list = inCombo ? comboServices : [servico];
+                  const list = inCart ? comboServices : [servico];
                   const combined: Servico = {
                     _id: list.map((s) => s._id).join(','),
                     nome: list.map((s) => s.nome).join(' + '),
@@ -419,6 +440,7 @@ export function PublicProfilePage() {
                   };
                   setSelectedServiceIds(list.map((s) => String(s._id)));
                   setSelectedService(combined);
+                  setCartOpen(false);
                   setBookingError('');
                 }}
                 className={`rounded-md px-3.5 py-2 text-xs font-semibold shadow-sm transition ${tema.button}`}
@@ -430,18 +452,28 @@ export function PublicProfilePage() {
                   type="button"
                   onClick={() => {
                     setComboServices((prev) =>
-                      inCombo
+                      inCart
                         ? prev.filter((c) => c._id !== servico._id)
                         : prev.length < 6
                           ? [...prev, servico]
                           : prev
                     );
                   }}
-                  className={`text-[11px] font-semibold ${
-                    inCombo ? 'text-[#B81D4E]' : 'text-[#635652] hover:text-[#1F1918]'
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    inCart
+                      ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                      : 'border-[#EAE2DA] bg-white text-[#635652] hover:border-[#B81D4E] hover:text-[#1F1918]'
                   }`}
                 >
-                  {inCombo ? '✓ No combo (remover)' : '+ Somar ao combo'}
+                  {inCart ? (
+                    <>
+                      <Check className="h-3 w-3" aria-hidden="true" /> No carrinho
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-3 w-3" aria-hidden="true" /> + Carrinho
+                    </>
+                  )}
                 </button>
               )}
             </div>
@@ -451,65 +483,101 @@ export function PublicProfilePage() {
 
       return (
         <section key={bloco} className="dondoca-card-editorial space-y-3.5 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Serviços</h2>
-            <span className="text-[11px] font-medium text-[#635652]">
-              Escolha 1 ou monte um combo
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">Serviços</h2>
+              <p className="text-[11px] font-medium text-[#635652]">
+                {hasCategorias && orderedGroups.length > 0
+                  ? 'Toque na categoria para expandir e adicione ao carrinho'
+                  : 'Agende direto ou adicione serviços ao carrinho'}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {comboServices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCartOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#B81D4E] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm"
+                >
+                  <ShoppingCart className="h-3 w-3" aria-hidden="true" />
+                  {comboServices.length}
+                </button>
+              )}
+              {hasCategorias && orderedGroups.length > 1 && (
+                <button
+                  type="button"
+                  onClick={toggleAllCategories}
+                  className="rounded-full border border-[#EAE2DA] bg-[#FAF7F4] px-2.5 py-1 text-[11px] font-semibold text-[#635652] transition hover:border-[#C98A5B] hover:text-[#1F1918]"
+                >
+                  {allExpanded ? 'Recolher todas' : 'Expandir todas'}
+                </button>
+              )}
+            </div>
           </div>
 
           {profile.servicos.length === 0 ? (
             <p className="text-xs text-[#635652]">Nenhum serviço cadastrado ainda.</p>
           ) : hasCategorias && orderedGroups.length > 0 ? (
-            <div className="space-y-4">
-              {orderedGroups.length > 1 && (
-                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategoriaFiltro('__all__')}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                      selectedCategoriaFiltro === '__all__'
-                        ? 'border-[#1F1918] bg-[#1F1918] text-white'
-                        : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#635652] hover:border-[#C98A5B]'
+            <div className="space-y-2.5">
+              {orderedGroups.map((group) => {
+                const isExpanded = Boolean(expandedCategories[group.nome]);
+                const minPreco = Math.min(...group.items.map((s) => s.preco));
+                const cartCountInGroup = group.items.filter(
+                  (s) => s._id && comboServices.some((c) => c._id === s._id)
+                ).length;
+
+                return (
+                  <div
+                    key={group.nome}
+                    className={`rounded-2xl border transition ${
+                      isExpanded
+                        ? 'border-[#C98A5B]/60 bg-white'
+                        : 'border-[#EAE2DA] bg-[#FAF7F4] hover:border-[#C98A5B]'
                     }`}
                   >
-                    Todos ({profile.servicos.length})
-                  </button>
-                  {orderedGroups.map((group) => {
-                    const active =
-                      selectedCategoriaFiltro.toLowerCase() === group.nome.toLowerCase();
-                    return (
-                      <button
-                        key={group.nome}
-                        type="button"
-                        onClick={() => setSelectedCategoriaFiltro(group.nome)}
-                        className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                          active
-                            ? 'border-[#1F1918] bg-[#1F1918] text-white'
-                            : 'border-[#EAE2DA] bg-[#FAF7F4] text-[#635652] hover:border-[#C98A5B]'
-                        }`}
-                      >
-                        {group.nome} ({group.items.length})
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                    <button
+                      type="button"
+                      onClick={() => toggleCategory(group.nome)}
+                      aria-expanded={isExpanded}
+                      className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white text-[#B81D4E] shadow-sm">
+                          {isExpanded ? (
+                            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </span>
+                        <span className="truncate text-sm font-bold text-[#1F1918]">
+                          {group.nome}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#635652]">
+                          {group.items.length}
+                        </span>
+                        {cartCountInGroup > 0 && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FDF1F5] px-2 py-0.5 text-[10px] font-bold text-[#B81D4E]">
+                            <ShoppingCart className="h-2.5 w-2.5" aria-hidden="true" />
+                            {cartCountInGroup}
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[11px] font-semibold text-[#635652]">
+                        a partir de{' '}
+                        <strong className="text-[#1F1918]">{formatCurrency(minPreco)}</strong>
+                      </span>
+                    </button>
 
-              {visibleGroups.map((group) => (
-                <div key={group.nome} className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-[#B81D4E]" />
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-[#635652]">
-                      {group.nome}
-                    </h3>
-                    <span className="h-px flex-1 bg-[#F4EEE8]" />
+                    {isExpanded && (
+                      <div className="px-3 pb-3 pt-1">
+                        <div className="space-y-2.5 border-l-2 border-[#B81D4E]/25 pl-3">
+                          {group.items.map((servico, idx) => renderServicoCard(servico, idx))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="space-y-2.5">
-                    {group.items.map((servico, idx) => renderServicoCard(servico, idx))}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -844,49 +912,125 @@ export function PublicProfilePage() {
         </footer>
       </div>
 
-      {/* Barra flutuante do Combo (quando cliente selecionou 1+ serviços) */}
+      {/* Carrinho flutuante (quando cliente adicionou 1+ serviços) */}
       {comboServices.length > 0 && !selectedService && (
-        <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-2xl border border-[#B81D4E]/30 bg-[#1F1918] p-3.5 text-white shadow-2xl">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-[#F9A8C3]">
-                Combo ({comboServices.length}{' '}
-                {comboServices.length === 1 ? 'serviço' : 'serviços'}) •{' '}
-                {formatDuration(
-                  Math.min(
-                    480,
-                    comboServices.reduce((acc, s) => acc + s.duracaoMin, 0)
-                  )
-                )}
-              </p>
-              <p className="truncate text-sm font-bold">
-                {formatCurrency(comboServices.reduce((acc, s) => acc + s.preco, 0))} —{' '}
-                {comboServices.map((s) => s.nome).join(' + ')}
-              </p>
+        <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 space-y-2">
+          {cartOpen && (
+            <div className="rounded-2xl border border-[#EAE2DA] bg-white p-4 shadow-2xl">
+              <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[#F4EEE8] pb-2">
+                <p className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1F1918]">
+                  <ShoppingCart className="h-4 w-4 text-[#B81D4E]" aria-hidden="true" />
+                  Seu carrinho ({comboServices.length})
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setComboServices([]);
+                      setCartOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:underline"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" /> Limpar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCartOpen(false)}
+                    aria-label="Fechar carrinho"
+                    className="rounded-lg p-1 text-[#635652] hover:bg-[#FAF7F4]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
+                {comboServices.map((item) => (
+                  <div
+                    key={item._id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#F1EAE3] bg-[#FAF7F4] px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#1F1918]">{item.nome}</p>
+                      <p className="text-[11px] text-[#635652]">
+                        {formatDuration(item.duracaoMin)} •{' '}
+                        <strong className="text-[#1F1918]">{formatCurrency(item.preco)}</strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setComboServices((prev) => {
+                          const next = prev.filter((c) => c._id !== item._id);
+                          if (next.length === 0) setCartOpen(false);
+                          return next;
+                        });
+                      }}
+                      aria-label={`Remover ${item.nome} do carrinho`}
+                      className="shrink-0 rounded-lg p-1.5 text-[#635652] hover:bg-red-50 hover:text-red-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const combined: Servico = {
-                  _id: comboServices.map((s) => s._id).join(','),
-                  nome: comboServices.map((s) => s.nome).join(' + '),
-                  duracaoMin: Math.min(
-                    480,
-                    comboServices.reduce((acc, s) => acc + s.duracaoMin, 0)
-                  ),
-                  preco: comboServices.reduce((acc, s) => acc + s.preco, 0),
-                  sinalPixValor: comboServices.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0),
-                  ativo: true,
-                  ordem: 0
-                };
-                setSelectedServiceIds(comboServices.map((s) => String(s._id)));
-                setSelectedService(combined);
-                setBookingError('');
-              }}
-              className="shrink-0 rounded-xl bg-[#B81D4E] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#99173F]"
-            >
-              Escolher horário →
-            </button>
+          )}
+
+          <div className="rounded-2xl border border-[#B81D4E]/30 bg-[#1F1918] p-3.5 text-white shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setCartOpen((prev) => !prev)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              >
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#B81D4E]/25 text-[#F9A8C3]">
+                  <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B81D4E] px-1 text-[10px] font-bold text-white">
+                    {comboServices.length}
+                  </span>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-[#F9A8C3]">
+                    Carrinho •{' '}
+                    {formatDuration(
+                      Math.min(
+                        480,
+                        comboServices.reduce((acc, s) => acc + s.duracaoMin, 0)
+                      )
+                    )}{' '}
+                    • {cartOpen ? 'Ocultar itens' : 'Ver itens'}
+                  </p>
+                  <p className="truncate text-sm font-bold">
+                    {formatCurrency(comboServices.reduce((acc, s) => acc + s.preco, 0))}
+                  </p>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const combined: Servico = {
+                    _id: comboServices.map((s) => s._id).join(','),
+                    nome: comboServices.map((s) => s.nome).join(' + '),
+                    duracaoMin: Math.min(
+                      480,
+                      comboServices.reduce((acc, s) => acc + s.duracaoMin, 0)
+                    ),
+                    preco: comboServices.reduce((acc, s) => acc + s.preco, 0),
+                    sinalPixValor: comboServices.reduce((acc, s) => acc + (s.sinalPixValor || 0), 0),
+                    ativo: true,
+                    ordem: 0
+                  };
+                  setSelectedServiceIds(comboServices.map((s) => String(s._id)));
+                  setSelectedService(combined);
+                  setCartOpen(false);
+                  setBookingError('');
+                }}
+                className="shrink-0 rounded-xl bg-[#B81D4E] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#99173F]"
+              >
+                Escolher horário →
+              </button>
+            </div>
           </div>
         </div>
       )}

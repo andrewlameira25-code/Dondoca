@@ -332,10 +332,11 @@ proRouter.put('/me', async (req: AuthenticatedRequest, res, next) => {
     }
 
     await profissional.save();
+    const savedObj = profissional.toObject();
     res.json({
       profissional: {
-        ...profissional,
-        equipe: getNormalizedEquipe(profissional)
+        ...savedObj,
+        equipe: getNormalizedEquipe(savedObj)
       }
     });
   } catch (err) {

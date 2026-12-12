@@ -66,9 +66,9 @@ const DURACOES_OPCOES = [
   { min: 480, label: '8h' }
 ];
 
-function slugPreview(raw: string): string {
+function slugPreview(raw?: string): string {
   return (
-    raw
+    String(raw || '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -539,7 +539,9 @@ export function OnboardingPage() {
 
       const { profissional } = await updateMyProfile(payload);
       setPro(profissional);
-      setSlug(profissional.slug);
+      if (profissional?.slug) {
+        setSlug(profissional.slug);
+      }
       setStep(nextStep);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {

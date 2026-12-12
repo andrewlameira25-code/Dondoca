@@ -4,14 +4,18 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   GripVertical,
+  Headphones,
   HelpCircle,
   LogOut,
   Plus,
   QrCode,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   Trash2,
@@ -124,6 +128,10 @@ export function OnboardingPage() {
   const [dragOverCategory, setDragOverCategory] = useState<string | null>(null);
   const [dragCategoryIdx, setDragCategoryIdx] = useState<number | null>(null);
   const [dragOverCategoryIdx, setDragOverCategoryIdx] = useState<number | null>(null);
+  const [showAreaSelect, setShowAreaSelect] = useState(false);
+  const [showAdvancedServicos, setShowAdvancedServicos] = useState(false);
+  const [showAdvancedHorarios, setShowAdvancedHorarios] = useState(false);
+  const [showAdvancedPerfil, setShowAdvancedPerfil] = useState(false);
   const [horarios, setHorarios] = useState<HorariosFuncionamento>({});
   const [bufferMin, setBufferMin] = useState<0 | 10 | 15 | 30>(0);
   const [limiteCancelamentoHoras, setLimiteCancelamentoHoras] = useState<2 | 6 | 12 | 24>(6);
@@ -181,12 +189,21 @@ export function OnboardingPage() {
         }
 
         setCategoriasServicos(savedCats);
-        setServicos(
-          initialServicos.map((s) => ({
-            ...s,
-            categoria: s.categoria?.trim() || 'Outros'
-          }))
+        const mappedServicos = initialServicos.map((s) => ({
+          ...s,
+          categoria: s.categoria?.trim() || 'Outros'
+        }));
+        setServicos(mappedServicos);
+
+        // Se já possui 2+ categorias com serviços cadastrados (ex.: salão organizado), abre o modo Categorias automaticamente
+        const distinctUsedCats = new Set(
+          mappedServicos
+            .map((s) => (s.categoria || '').trim().toLowerCase())
+            .filter(Boolean)
         );
+        if (profissional.servicos.length > 0 && distinctUsedCats.size >= 2) {
+          setShowAdvancedServicos(true);
+        }
         setHorarios(profissional.horariosFuncionamento || {});
         setBufferMin(profissional.configAgenda?.intervaloEntreAtendimentosMin ?? 0);
         setLimiteCancelamentoHoras(profissional.configAgenda?.limiteCancelamentoHoras ?? 6);
@@ -376,6 +393,49 @@ export function OnboardingPage() {
     }));
   }
 
+  function aplicarExpedientePreset(preset: 'seg_sex' | 'seg_sab' | 'ter_sab') {
+    const diaPadrao = (inicio: string, fim: string) => ({
+      ativo: true,
+      inicio,
+      fim,
+      almocoInicio: '12:00',
+      almocoFim: '13:00'
+    });
+    const fechado = { ativo: false, inicio: '09:00', fim: '18:00' };
+
+    if (preset === 'seg_sex') {
+      setHorarios({
+        '0': { ...fechado },
+        '1': diaPadrao('09:00', '18:00'),
+        '2': diaPadrao('09:00', '18:00'),
+        '3': diaPadrao('09:00', '18:00'),
+        '4': diaPadrao('09:00', '18:00'),
+        '5': diaPadrao('09:00', '18:00'),
+        '6': { ...fechado }
+      });
+    } else if (preset === 'seg_sab') {
+      setHorarios({
+        '0': { ...fechado },
+        '1': diaPadrao('09:00', '18:00'),
+        '2': diaPadrao('09:00', '18:00'),
+        '3': diaPadrao('09:00', '18:00'),
+        '4': diaPadrao('09:00', '18:00'),
+        '5': diaPadrao('09:00', '18:00'),
+        '6': diaPadrao('09:00', '16:00')
+      });
+    } else {
+      setHorarios({
+        '0': { ...fechado },
+        '1': { ...fechado },
+        '2': diaPadrao('09:00', '19:00'),
+        '3': diaPadrao('09:00', '19:00'),
+        '4': diaPadrao('09:00', '19:00'),
+        '5': diaPadrao('09:00', '19:00'),
+        '6': diaPadrao('09:00', '18:00')
+      });
+    }
+  }
+
   function toggleEspecialidade(item: string) {
     setEspecialidades((prev) =>
       prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
@@ -391,7 +451,11 @@ export function OnboardingPage() {
     setNovaPergunta('');
   }
 
-  async function saveStep(nextStep: 2 | 3 | 4) {
+  async function saveStep(nextStep: 1 | 2 | 3 | 4) {
+    if (step === 4) {
+      setStep(nextStep);
+      return;
+    }
     setError('');
     setSaving(true);
     try {
@@ -426,7 +490,7 @@ export function OnboardingPage() {
           ordem: idx
         }));
         if (validServicos.length === 0) {
-          setError('Adicione pelo menos 1 serviço para continuar.');
+          setError('Adicione pelo menos 1 serviço com nome para continuar.');
           setSaving(false);
           return;
         }
@@ -453,7 +517,9 @@ export function OnboardingPage() {
         payload.rua = rua;
         payload.temaCor = temaCor;
         payload.especialidades = especialidades;
-        payload.onboardingConcluido = true;
+        if (nextStep === 4) {
+          payload.onboardingConcluido = true;
+        }
         payload.configAgenda = {
           ...(pro?.configAgenda || {
             lembrete24hAtivo: false,
@@ -475,6 +541,7 @@ export function OnboardingPage() {
       setPro(profissional);
       setSlug(profissional.slug);
       setStep(nextStep);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erro ao salvar alterações.');
     } finally {
@@ -500,7 +567,7 @@ export function OnboardingPage() {
   )}`;
 
   return (
-    <div className="dondoca-landing min-h-screen pb-14">
+    <div className="dondoca-landing min-h-screen pb-28">
       <header className="sticky top-0 z-20 border-b border-[#EAE2DA] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-3 sm:py-3.5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -528,6 +595,19 @@ export function OnboardingPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <a
+              href={`https://wa.me/5591987642600?text=${encodeURIComponent(
+                'Oi! Preciso de ajuda para configurar minha página no Dondocca.'
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Ajuda no WhatsApp"
+              title="Precisa de ajuda? Fale no WhatsApp"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#CBEAD7] bg-[#EBF7F0] px-2 py-1.5 text-xs font-semibold text-[#177245] hover:bg-[#DCF3E6]"
+            >
+              <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Ajuda Zap</span>
+            </a>
             <ThemeToggleButton />
             <button
               type="button"
@@ -569,8 +649,11 @@ export function OnboardingPage() {
               <button
                 key={p.num}
                 type="button"
-                onClick={() => setStep(p.num)}
-                className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-center transition ${
+                disabled={saving}
+                onClick={() => {
+                  if (p.num !== step) void saveStep(p.num);
+                }}
+                className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-center transition disabled:opacity-60 ${
                   ativo
                     ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
                     : concluido
@@ -595,47 +678,168 @@ export function OnboardingPage() {
           </div>
         )}
 
-        {/* PASSO 1: CATEGORIA + SERVIÇOS (ATÉ 8H + SINAL PIX) */}
+        {/* PASSO 1: SERVIÇOS (MODO SIMPLES POR PADRÃO + AVANÇADO RECOLHÍVEL) */}
         {step === 1 && (
           <section className="dondoca-card-editorial space-y-5 p-5 sm:p-6">
-            <div>
-              <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
-                1. Sua área e seus serviços
-              </h2>
-              <p className="mt-1 text-xs text-[#635652]">
-                Suporta desde serviços rápidos (15 min) até atendimentos longos (8h) com opção de
-                Sinal Pix.
-              </p>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                Área de atuação
-              </label>
-              <select
-                value={categoria}
-                onChange={(e) => handleAreaChange(e.target.value as CategoriaProfissional)}
-                className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2 text-sm font-semibold text-[#1F1918]"
-              >
-                {CATEGORIAS_LISTA.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Gerenciador de Categorias de Serviços */}
-            <div className="space-y-2.5 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
-                  <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-                  Categorias de serviços (arraste para ordenar)
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
+                  1. Seus serviços e preços
+                </h2>
+                <p className="mt-1 text-xs text-[#635652]">
+                  Toque nas sugestões abaixo ou edite nome, valor e tempo. Você pode mudar tudo depois.
                 </p>
-                <span className="text-[11px] text-[#635652]">
-                  {categoriasServicos.length}/20
-                </span>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowAreaSelect((prev) => !prev)}
+                className="rounded-full border border-[#EAE2DA] bg-[#FAF7F4] px-2.5 py-1 text-[11px] font-semibold text-[#635652] hover:border-[#C98A5B] hover:text-[#1F1918]"
+              >
+                Área: <strong className="text-[#1F1918]">{presetAtual.label}</strong> • Trocar
+              </button>
+            </div>
+
+            {showAreaSelect && (
+              <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3">
+                <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                  Escolha sua área de atuação
+                </label>
+                <select
+                  value={categoria}
+                  onChange={(e) => {
+                    handleAreaChange(e.target.value as CategoriaProfissional);
+                    setShowAreaSelect(false);
+                  }}
+                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm font-semibold text-[#1F1918]"
+                >
+                  {CATEGORIAS_LISTA.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
+                Adicionar rápido em 1 toque:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {presetAtual.servicosRapidos.map((item) => (
+                  <button
+                    key={item.nome}
+                    type="button"
+                    onClick={() => addServico(item)}
+                    className="rounded-full border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-1.5 text-xs font-medium text-[#1F1918] transition hover:border-[#B81D4E] hover:bg-[#FDF1F5] hover:text-[#B81D4E]"
+                  >
+                    + {item.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Toggle Modo Simples vs Organizar Categorias / Sinal Pix */}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedServicos((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3.5 py-2.5 text-left text-xs font-semibold text-[#1F1918] transition hover:border-[#C98A5B]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#B81D4E]" aria-hidden="true" />
+                {showAdvancedServicos
+                  ? 'Ocultar categorias, ordem e Sinal Pix (Modo Simples)'
+                  : 'Organizar por categorias, reordenar ou cobrar Sinal Pix (opcional)'}
+              </span>
+              {showAdvancedServicos ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[#635652]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#635652]" aria-hidden="true" />
+              )}
+            </button>
+
+            {!showAdvancedServicos ? (
+              /* MODO SIMPLES: apenas Nome, Preço e Duração */
+              <div className="space-y-3">
+                {servicos.map((servico, idx) => (
+                  <div
+                    key={`${idx}-${servico._id || 'simple'}`}
+                    className="space-y-2.5 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={servico.nome}
+                        onChange={(e) => updateServico(idx, { nome: e.target.value })}
+                        placeholder="Nome do serviço (ex.: Pé e Mão)"
+                        className="min-w-0 flex-1 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm font-medium text-[#1F1918] focus:border-[#B81D4E] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeServico(idx)}
+                        aria-label="Remover serviço"
+                        className="rounded-lg border border-transparent p-2 text-[#635652] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                          Preço (R$)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="1"
+                          value={servico.preco}
+                          onChange={(e) => updateServico(idx, { preco: Number(e.target.value) })}
+                          className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm text-[#1F1918]"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                          Tempo de atendimento
+                        </label>
+                        <select
+                          value={servico.duracaoMin}
+                          onChange={(e) =>
+                            updateServico(idx, { duracaoMin: Number(e.target.value) })
+                          }
+                          className="w-full rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-2 text-sm text-[#1F1918]"
+                        >
+                          {DURACOES_OPCOES.map((d) => (
+                            <option key={d.min} value={d.min}>
+                              {d.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => addServico({ nome: '', duracaoMin: 60, preco: 50 })}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C98A5B] bg-[#FAF7F4] py-2.5 text-xs font-semibold text-[#1F1918] hover:bg-[#F4EEE8]"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Adicionar outro serviço
+                </button>
+              </div>
+            ) : (
+              /* MODO AVANÇADO: Categorias, Arrastar e Soltar, Setas ↑/↓ e Sinal Pix */
+              <div className="space-y-4">
+                <div className="space-y-2.5 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
+                      <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                      Categorias de serviços (arraste para ordenar)
+                    </p>
+                    <span className="text-[11px] text-[#635652]">
+                      {categoriasServicos.length}/20
+                    </span>
+                  </div>
 
               <div className="flex flex-wrap gap-1.5">
                 {categoriasServicos.map((catName, catIdx) => {
@@ -718,25 +922,6 @@ export function OnboardingPage() {
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Criar
                 </button>
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
-                Adicionar rápido ({presetAtual.label}):
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {presetAtual.servicosRapidos.map((item) => (
-                  <button
-                    key={item.nome}
-                    type="button"
-                    onClick={() => addServico(item)}
-                    className="rounded-full border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-1 text-xs font-medium text-[#1F1918] transition hover:border-[#B81D4E] hover:bg-[#FDF1F5] hover:text-[#B81D4E]"
-                  >
-                    + {item.nome}
-                    <span className="ml-1 text-[10px] text-[#9E918B]">({item.categoria})</span>
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -996,6 +1181,8 @@ export function OnboardingPage() {
                 );
               })}
             </div>
+              </div>
+            )}
 
             <button
               type="button"
@@ -1009,119 +1196,170 @@ export function OnboardingPage() {
           </section>
         )}
 
-        {/* PASSO 2: HORÁRIOS + BUFFER + MODALIDADE DOMICÍLIO */}
+        {/* PASSO 2: HORÁRIOS (ATALHOS 1-TOQUE + REGRAS AVANÇADAS RECOLHÍVEIS) */}
         {step === 2 && (
           <section className="dondoca-card-editorial space-y-5 p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
-                  2. Horários, intervalo e local
-                </h2>
-                <p className="mt-1 text-xs text-[#635652]">
-                  Configure seu expediente, tempo de preparo entre clientes e se atende a domicílio.
-                </p>
+            <div>
+              <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
+                2. Dias e horários que você atende
+              </h2>
+              <p className="mt-1 text-xs text-[#635652]">
+                Escolha um modelo pronto em 1 toque ou ajuste cada dia abaixo.
+              </p>
+            </div>
+
+            {/* Atalhos rápidos de expediente */}
+            <div className="space-y-2 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#C98A5B]">
+                Preencher semana em 1 toque:
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => aplicarExpedientePreset('seg_sex')}
+                  className="rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs font-semibold text-[#1F1918] hover:border-[#B81D4E] hover:bg-[#FDF1F5] hover:text-[#B81D4E]"
+                >
+                  Seg a Sex (9h–18h)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => aplicarExpedientePreset('seg_sab')}
+                  className="rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs font-semibold text-[#1F1918] hover:border-[#B81D4E] hover:bg-[#FDF1F5] hover:text-[#B81D4E]"
+                >
+                  Seg a Sáb (9h–18h)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => aplicarExpedientePreset('ter_sab')}
+                  className="rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs font-semibold text-[#1F1918] hover:border-[#B81D4E] hover:bg-[#FDF1F5] hover:text-[#B81D4E]"
+                >
+                  Ter a Sáb (9h–19h)
+                </button>
               </div>
               <button
                 type="button"
                 onClick={copiarSegundaParaSemana}
-                className="rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-2.5 py-1.5 text-[11px] font-semibold text-[#1F1918] hover:bg-[#F4EEE8]"
+                className="text-[11px] font-semibold text-[#B81D4E] hover:underline"
               >
-                Copiar Seg para Ter–Sex
+                Ou copiar horário de Segunda para Ter–Sex
               </button>
             </div>
 
-            {/* Intervalo entre atendimentos (RF42) */}
-            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2">
-              <label className="block text-xs font-bold text-[#1F1918]">
-                Intervalo de preparo/higienização entre clientes
-              </label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {([0, 10, 15, 30] as const).map((min) => (
-                  <button
-                    key={min}
-                    type="button"
-                    onClick={() => setBufferMin(min)}
-                    className={`rounded-lg border py-2 text-xs font-semibold ${
-                      bufferMin === min
-                        ? 'border-[#1F1918] bg-[#1F1918] text-white'
-                        : 'border-[#EAE2DA] bg-white text-[#635652]'
-                    }`}
-                  >
-                    {min === 0 ? 'Sem pausa' : `${min} min`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Prazo limite de cancelamento pela cliente (RF12) */}
-            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2">
-              <div>
-                <label className="block text-xs font-bold text-[#1F1918]">
-                  Prazo mínimo para a cliente cancelar pelo link
-                </label>
-                <p className="text-[11px] text-[#635652]">
-                  Depois desse prazo, o cancelamento bloqueia e direciona ela para o seu WhatsApp.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {([2, 6, 12, 24] as const).map((horas) => (
-                  <button
-                    key={horas}
-                    type="button"
-                    onClick={() => setLimiteCancelamentoHoras(horas)}
-                    className={`rounded-lg border py-2 text-xs font-semibold ${
-                      limiteCancelamentoHoras === horas
-                        ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
-                        : 'border-[#EAE2DA] bg-white text-[#635652]'
-                    }`}
-                  >
-                    {horas}h antes
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Modalidade de atendimento (RF43) */}
-            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2.5">
-              <label className="block text-xs font-bold text-[#1F1918]">Onde você atende?</label>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    { id: 'espaco_proprio', label: 'No meu espaço' },
-                    { id: 'domicilio', label: 'A domicílio' },
-                    { id: 'ambos', label: 'Ambos' }
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setModalidade(opt.id)}
-                    className={`rounded-lg border py-2 text-xs font-semibold ${
-                      modalidade === opt.id
-                        ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
-                        : 'border-[#EAE2DA] bg-white text-[#635652]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              {modalidade !== 'espaco_proprio' && (
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
-                    Taxa de deslocamento opcional (R$)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="5"
-                    value={taxaDeslocamento}
-                    onChange={(e) => setTaxaDeslocamento(Number(e.target.value))}
-                    className="w-36 rounded-lg border border-[#EAE2DA] bg-white px-3 py-1.5 text-sm text-[#1F1918]"
-                  />
-                </div>
+            {/* Toggle regras avançadas (pausa, cancelamento, domicílio) */}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedHorarios((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3.5 py-2.5 text-left text-xs font-semibold text-[#1F1918] transition hover:border-[#C98A5B]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#B81D4E]" aria-hidden="true" />
+                {showAdvancedHorarios
+                  ? 'Ocultar regras avançadas'
+                  : 'Regras avançadas: pausa entre clientes, cancelamento e domicílio (opcional)'}
+              </span>
+              {showAdvancedHorarios ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[#635652]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#635652]" aria-hidden="true" />
               )}
-            </div>
+            </button>
+
+            {showAdvancedHorarios && (
+              <div className="space-y-3.5">
+                {/* Intervalo entre atendimentos (RF42) */}
+                <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2">
+                  <label className="block text-xs font-bold text-[#1F1918]">
+                    Intervalo de preparo/higienização entre clientes
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {([0, 10, 15, 30] as const).map((min) => (
+                      <button
+                        key={min}
+                        type="button"
+                        onClick={() => setBufferMin(min)}
+                        className={`rounded-lg border py-2 text-xs font-semibold ${
+                          bufferMin === min
+                            ? 'border-[#1F1918] bg-[#1F1918] text-white'
+                            : 'border-[#EAE2DA] bg-white text-[#635652]'
+                        }`}
+                      >
+                        {min === 0 ? 'Sem pausa' : `${min} min`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Prazo limite de cancelamento pela cliente (RF12) */}
+                <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2">
+                  <div>
+                    <label className="block text-xs font-bold text-[#1F1918]">
+                      Prazo mínimo para a cliente cancelar pelo link
+                    </label>
+                    <p className="text-[11px] text-[#635652]">
+                      Depois desse prazo, o cancelamento bloqueia e direciona ela para o seu WhatsApp.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {([2, 6, 12, 24] as const).map((horas) => (
+                      <button
+                        key={horas}
+                        type="button"
+                        onClick={() => setLimiteCancelamentoHoras(horas)}
+                        className={`rounded-lg border py-2 text-xs font-semibold ${
+                          limiteCancelamentoHoras === horas
+                            ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                            : 'border-[#EAE2DA] bg-white text-[#635652]'
+                        }`}
+                      >
+                        {horas}h antes
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Modalidade de atendimento (RF43) */}
+                <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2.5">
+                  <label className="block text-xs font-bold text-[#1F1918]">Onde você atende?</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'espaco_proprio', label: 'No meu espaço' },
+                        { id: 'domicilio', label: 'A domicílio' },
+                        { id: 'ambos', label: 'Ambos' }
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setModalidade(opt.id)}
+                        className={`rounded-lg border py-2 text-xs font-semibold ${
+                          modalidade === opt.id
+                            ? 'border-[#B81D4E] bg-[#FDF1F5] text-[#B81D4E]'
+                            : 'border-[#EAE2DA] bg-white text-[#635652]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {modalidade !== 'espaco_proprio' && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-[#635652]">
+                        Taxa de deslocamento opcional (R$)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="5"
+                        value={taxaDeslocamento}
+                        onChange={(e) => setTaxaDeslocamento(Number(e.target.value))}
+                        className="w-36 rounded-lg border border-[#EAE2DA] bg-white px-3 py-1.5 text-sm text-[#1F1918]"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2.5">
               {DIAS_SEMANA.map(({ key, short }) => {
@@ -1234,59 +1472,44 @@ export function OnboardingPage() {
           </section>
         )}
 
-        {/* PASSO 3: PERFIL, CHAVE PIX, PRÉ-TRIAGEM E COR */}
+        {/* PASSO 3: COR, LINK E PIX (ESSENCIAL EM DESTAQUE + EXTRAS RECOLHÍVEIS) */}
         {step === 3 && (
           <section className="dondoca-card-editorial space-y-4 p-5 sm:p-6">
             <div>
               <h2 className="dondoca-titulo text-xl font-bold text-[#1F1918]">
-                3. Perfil, Chave Pix e Pré-triagem
+                3. Seu link, cor e Pix
               </h2>
               <p className="mt-1 text-xs text-[#635652]">
-                Sua Chave Pix vai direto para a cliente quando o serviço pedir sinal (zero comissão).
+                Falta só um toque para publicar sua página de agendamento!
               </p>
             </div>
 
-            <div className="space-y-3 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                  Nome do seu espaço / negócio (ex: Ana Unhas)
-                </label>
-                <input
-                  type="text"
-                  maxLength={100}
-                  value={nomeFantasia}
-                  onChange={(e) => setNomeFantasia(e.target.value)}
-                  placeholder="Ex: Studio Ana Unhas"
-                  className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm text-[#1F1918]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Seu nome</label>
-                  <input
-                    type="text"
-                    maxLength={100}
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
-                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Bairro</label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={bairro}
-                    onChange={(e) => setBairro(e.target.value)}
-                    className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
-                  />
-                </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-[#1F1918]">
+                Escolha a cor da sua página
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.keys(TEMAS) as TemaCor[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTemaCor(key)}
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold ${
+                      temaCor === key
+                        ? 'border-[#1F1918] bg-[#FAF7F4] text-[#1F1918]'
+                        : 'border-[#EAE2DA] bg-white text-[#635652]'
+                    }`}
+                  >
+                    <span className={`h-4 w-4 shrink-0 rounded-full ${TEMAS[key].swatch}`} />
+                    <span className="truncate">{TEMAS[key].label}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                Seu link exclusivo (se mudar, o antigo redireciona sozinho)
+                Seu link exclusivo (para colocar no Instagram e WhatsApp)
               </label>
               <div className="flex items-center rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-xs">
                 <span className="text-[#635652]">dondocca.vercel.app/m/</span>
@@ -1316,149 +1539,191 @@ export function OnboardingPage() {
                 className="w-full rounded-lg border border-[#CBEAD7] bg-white px-3 py-2 text-sm text-[#1F1918]"
               />
               <p className="text-[11px] text-[#177245]">
-                O sinal cai direto na sua conta. Nós nunca intermediamos nem cobramos taxa.
+                Se não quiser pedir sinal agora, pode deixar em branco e preencher depois.
               </p>
             </div>
 
-            {/* Perguntas de pré-triagem / anamnese rápida (RF44) */}
-            <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2.5">
-              <div>
-                <p className="text-xs font-bold text-[#1F1918]">
-                  Perguntas rápidas no agendamento (opcional, até 3)
-                </p>
-                <p className="text-[11px] text-[#635652]">
-                  Ex.: alergias, gestante, comprimento de cabelo ou se traz o material.
-                </p>
-              </div>
-
-              {perguntasPreTriagem.length < 3 && (
-                <button
-                  type="button"
-                  onClick={() => addPerguntaPreTriagem(presetAtual.perguntaSugerida)}
-                  className="rounded-full border border-[#EAE2DA] bg-white px-3 py-1 text-[11px] font-medium text-[#B81D4E] hover:bg-[#FDF1F5]"
-                >
-                  + Usar sugestão: “{presetAtual.perguntaSugerida}”
-                </button>
+            {/* Toggle detalhes extras do perfil */}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedPerfil((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3.5 py-2.5 text-left text-xs font-semibold text-[#1F1918] transition hover:border-[#C98A5B]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#B81D4E]" aria-hidden="true" />
+                {showAdvancedPerfil
+                  ? 'Ocultar detalhes extras'
+                  : 'Personalizar detalhes extras: nome, bairro, bio, especialidades e perguntas (opcional)'}
+              </span>
+              {showAdvancedPerfil ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[#635652]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#635652]" aria-hidden="true" />
               )}
+            </button>
 
-              {perguntasPreTriagem.map((p, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
-                >
-                  <span>{p}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPerguntasPreTriagem((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="text-[#635652] hover:text-red-600"
-                    aria-label="Remover pergunta"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+            {showAdvancedPerfil && (
+              <div className="space-y-4">
+                <div className="space-y-3 rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                      Nome do seu espaço / negócio (ex: Ana Unhas)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={nomeFantasia}
+                      onChange={(e) => setNomeFantasia(e.target.value)}
+                      placeholder="Ex: Studio Ana Unhas"
+                      className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-sm text-[#1F1918]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                        Seu nome
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        value={nome}
+                        onChange={(e) => setNome(e.target.value)}
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                        Bairro
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={bairro}
+                        onChange={(e) => setBairro(e.target.value)}
+                        className="w-full rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
+                      />
+                    </div>
+                  </div>
                 </div>
-              ))}
 
-              {perguntasPreTriagem.length < 3 && (
-                <div className="flex gap-1.5">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Bio curta</label>
+                  <textarea
+                    rows={2}
+                    maxLength={240}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Conte brevemente sobre o seu trabalho..."
+                    className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                    Rua ou referência (opcional)
+                  </label>
                   <input
                     type="text"
-                    maxLength={120}
-                    value={novaPergunta}
-                    onChange={(e) => setNovaPergunta(e.target.value)}
-                    placeholder="Digite uma pergunta curta..."
-                    className="flex-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs"
+                    value={rua}
+                    onChange={(e) => setRua(e.target.value)}
+                    placeholder="Ex: Próximo à praça principal"
+                    className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => addPerguntaPreTriagem(novaPergunta)}
-                    className="rounded-lg bg-[#1F1918] px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    Adicionar
-                  </button>
                 </div>
-              )}
-            </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Bio curta</label>
-              <textarea
-                rows={2}
-                maxLength={240}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Conte brevemente sobre o seu trabalho..."
-                className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
-              />
-            </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#1F1918]">
+                    Especialidades ({presetAtual.label})
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {presetAtual.especialidades.map((item) => {
+                      const selected = especialidades.includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => toggleEspecialidade(item)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                            selected
+                              ? 'bg-[#B81D4E] text-white'
+                              : 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#635652]'
+                          }`}
+                        >
+                          {selected ? '✓ ' : ''}
+                          {item}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                Rua ou referência (opcional)
-              </label>
-              <input
-                type="text"
-                value={rua}
-                onChange={(e) => setRua(e.target.value)}
-                placeholder="Ex: Próximo à praça principal"
-                className="w-full rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918]"
-              />
-            </div>
+                {/* Perguntas de pré-triagem / anamnese rápida (RF44) */}
+                <div className="rounded-xl border border-[#EAE2DA] bg-[#FAF7F4] p-3.5 space-y-2.5">
+                  <div>
+                    <p className="text-xs font-bold text-[#1F1918]">
+                      Perguntas rápidas no agendamento (opcional, até 3)
+                    </p>
+                    <p className="text-[11px] text-[#635652]">
+                      Ex.: alergias, gestante, comprimento de cabelo ou se traz o material.
+                    </p>
+                  </div>
 
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[#1F1918]">
-                Especialidades ({presetAtual.label})
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {presetAtual.especialidades.map((item) => {
-                  const selected = especialidades.includes(item);
-                  return (
+                  {perguntasPreTriagem.length < 3 && (
                     <button
-                      key={item}
                       type="button"
-                      onClick={() => toggleEspecialidade(item)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                        selected
-                          ? 'bg-[#B81D4E] text-white'
-                          : 'border border-[#EAE2DA] bg-[#FAF7F4] text-[#635652]'
-                      }`}
+                      onClick={() => addPerguntaPreTriagem(presetAtual.perguntaSugerida)}
+                      className="rounded-full border border-[#EAE2DA] bg-white px-3 py-1 text-[11px] font-medium text-[#B81D4E] hover:bg-[#FDF1F5]"
                     >
-                      {selected ? '✓ ' : ''}
-                      {item}
+                      + Usar sugestão: “{presetAtual.perguntaSugerida}”
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  )}
 
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[#1F1918]">
-                Cor da sua página
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(TEMAS) as TemaCor[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setTemaCor(key)}
-                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold ${
-                      temaCor === key
-                        ? 'border-[#1F1918] bg-[#FAF7F4] text-[#1F1918]'
-                        : 'border-[#EAE2DA] bg-white text-[#635652]'
-                    }`}
-                  >
-                    <span className={`h-4 w-4 shrink-0 rounded-full ${TEMAS[key].swatch}`} />
-                    <span className="truncate">{TEMAS[key].label}</span>
-                  </button>
-                ))}
+                  {perguntasPreTriagem.map((p, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#EAE2DA] bg-white px-3 py-2 text-xs text-[#1F1918]"
+                    >
+                      <span>{p}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPerguntasPreTriagem((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-[#635652] hover:text-red-600"
+                        aria-label="Remover pergunta"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+
+                  {perguntasPreTriagem.length < 3 && (
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={novaPergunta}
+                        onChange={(e) => setNovaPergunta(e.target.value)}
+                        placeholder="Digite uma pergunta curta..."
+                        className="flex-1 rounded-lg border border-[#EAE2DA] bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addPerguntaPreTriagem(novaPergunta)}
+                        className="rounded-lg bg-[#1F1918] px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Adicionar
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => void saveStep(2)}
                 className="dondoca-cta-secundario w-1/3 py-3 text-xs font-semibold"
               >
                 ← Voltar
@@ -1556,6 +1821,41 @@ export function OnboardingPage() {
           </section>
         )}
       </main>
+
+      {/* Barra fixa inferior sempre visível nos Passos 1, 2 e 3 */}
+      {step < 4 && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#EAE2DA] bg-white/95 px-4 py-3 backdrop-blur">
+          <div className="mx-auto flex max-w-xl items-center gap-2.5">
+            {step > 1 && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void saveStep((step - 1) as 1 | 2)}
+                className="dondoca-cta-secundario w-1/3 py-3 text-xs font-semibold disabled:opacity-60"
+              >
+                ← Voltar
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void saveStep((step + 1) as 2 | 3 | 4)}
+              className={`dondoca-cta-primario inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold disabled:opacity-60 ${
+                step === 1 ? 'w-full' : 'w-2/3'
+              }`}
+            >
+              {saving
+                ? 'Salvando...'
+                : step === 1
+                  ? 'Salvar e ir para Horários'
+                  : step === 2
+                    ? 'Salvar e ir para Link & Cor'
+                    : 'Publicar minha página!'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <GuidedTour
         tourKey="dondocca_tour_onboarding_v1"

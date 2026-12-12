@@ -1,4 +1,4 @@
-import { Briefcase, CalendarCheck2, Headphones, X } from 'lucide-react';
+import { Briefcase, CalendarCheck2, Eye, EyeOff, Headphones, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
@@ -54,6 +54,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [bairro, setBairro] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [senha, setSenha] = useState('');
+  const [showSenha, setShowSenha] = useState(false);
   const [pin, setPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [slowNotice, setSlowNotice] = useState(false);
@@ -233,7 +234,9 @@ export function AuthPage({ mode }: AuthPageProps) {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Seu nome</label>
+                <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                  Seu nome (como podemos te chamar)
+                </label>
                 <input
                   type="text"
                   required
@@ -246,16 +249,19 @@ export function AuthPage({ mode }: AuthPageProps) {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
-                  Nome da sua página / espaço
+                  Nome do seu espaço ou trabalho
                 </label>
                 <input
                   type="text"
                   required
                   value={nomeFantasia}
                   onChange={(e) => setNomeFantasia(e.target.value)}
-                  placeholder="Ex: Carla Tranças, Studio Ana, Espaço Zen"
+                  placeholder="Ex: Carla Tranças, Ana Unhas, Studio Bela"
                   className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
                 />
+                <p className="mt-1 text-[11px] text-[#635652]">
+                  É o nome que suas clientes vão ver na sua página de agendamento.
+                </p>
               </div>
 
               <div>
@@ -356,16 +362,37 @@ export function AuthPage({ mode }: AuthPageProps) {
           {/* Campo Senha (Cadastro ou Empreendedora) */}
           {(isRegister || selectedRole === 'pro') && (
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">Senha</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
-              />
+              <label className="mb-1 block text-xs font-semibold text-[#1F1918]">
+                {isRegister ? 'Crie uma senha para entrar depois' : 'Sua senha'}
+              </label>
+              <div className="relative">
+                <input
+                  type={showSenha ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  placeholder="Mínimo 6 letras ou números"
+                  className="w-full rounded-lg border border-[#EAE2DA] bg-[#FAF7F4] px-3 py-2.5 pr-10 text-sm text-[#1F1918] focus:border-[#B81D4E] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSenha((prev) => !prev)}
+                  aria-label={showSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#635652] hover:bg-[#EAE2DA]/50"
+                >
+                  {showSenha ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {isRegister && senha.length > 0 && senha.length < 6 && (
+                <p className="mt-1 text-[11px] font-medium text-[#B45309]">
+                  Faltam {6 - senha.length} caractere(s) para sua senha ficar válida.
+                </p>
+              )}
             </div>
           )}
 

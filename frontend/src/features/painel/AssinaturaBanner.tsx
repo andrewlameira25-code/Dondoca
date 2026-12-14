@@ -151,7 +151,7 @@ export function AssinaturaBanner({ onStatusUpdated }: AssinaturaBannerProps) {
   // Se Pro está ativo com folga (> 5 dias) e não há feedback recente, não polui o topo
   if (isProAtivo && !feedback) return null;
 
-  const precoFormatado = formatCentavosBRL(statusData.precoCentavos || 1000);
+  const precoFormatado = formatCentavosBRL(statusData.precoCentavos || 1450);
   const temPagamentoPendente = statusData.pagamentos.some((p) => p.status === 'pendente');
 
   return (
@@ -170,11 +170,22 @@ export function AssinaturaBanner({ onStatusUpdated }: AssinaturaBannerProps) {
                 ? `Teste grátis ativo (${diasTrial ?? 0} dias restantes)`
                 : statusData.statusAssinatura === 'pro' && statusData.assinaturaValidaAte
                   ? `Plano Pro vence em ${formatDateBR(statusData.assinaturaValidaAte)}`
-                  : 'Ative o Dondocca Pro para agenda ilimitada'}
+                  : statusData.statusAssinatura === 'suspenso'
+                    ? 'Seu teste grátis terminou — agenda pública pausada'
+                    : 'Ative o Dondocca Pro para manter sua agenda no ar'}
             </p>
             <p className="mt-0.5 text-xs text-[#635652]">
-              Apenas <strong>{precoFormatado}/mês</strong> no Pix ou Cartão via InfinitePay —
-              liberação automática por 30 dias, zero comissão nos seus atendimentos.
+              {statusData.statusAssinatura === 'suspenso' ? (
+                <>
+                  Seus dados e clientes estão salvos! Assine por <strong>{precoFormatado}/mês</strong>{' '}
+                  no Pix ou Cartão via InfinitePay para liberar sua página imediatamente.
+                </>
+              ) : (
+                <>
+                  Apenas <strong>{precoFormatado}/mês</strong> no Pix ou Cartão via InfinitePay —
+                  liberação automática por 30 dias, zero comissão nos seus atendimentos.
+                </>
+              )}
             </p>
             {feedback && (
               <p

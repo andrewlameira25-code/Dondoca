@@ -7,7 +7,7 @@ interface FaqManicureProps {
 }
 
 export function FaqManicure({
-  precoFormatado = 'R$ 10',
+  precoFormatado = 'R$ 14,50',
   diasTrial = 14
 }: FaqManicureProps) {
   const diaAviso = Math.max(1, diasTrial - 3);

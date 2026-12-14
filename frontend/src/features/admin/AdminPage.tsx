@@ -501,7 +501,6 @@ export function AdminPage() {
                       <option value="trial">Trial</option>
                       <option value="pro">Pro</option>
                       <option value="pro_plus">Pro+</option>
-                      <option value="free">Free</option>
                       <option value="suspenso">Suspenso</option>
                     </select>
 

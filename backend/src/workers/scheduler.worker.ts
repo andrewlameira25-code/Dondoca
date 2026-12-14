@@ -6,6 +6,7 @@ import { MensagemLogModel } from '../models/MensagemLog';
 import { ProfissionalModel } from '../models/Profissional';
 import { formatBelemDateTimePtBR, getBelemDayBounds } from '../services/slots.service';
 import { sendPushToClient, sendPushToPro } from '../services/push.service';
+import { getSystemConfig } from '../models/SystemConfig';
 import { evaluateTrialMilestone } from '../services/trial.service';
 import { sendAndLogWhatsApp } from '../services/whatsapp.service';
 
@@ -196,6 +197,8 @@ export async function runTrialRuleJob(now = new Date()): Promise<number> {
     const startOfDay = new Date(now);
     startOfDay.setHours(0, 0, 0, 0);
 
+    const sysCfg = await getSystemConfig();
+
     for (const pro of professionals) {
       const totalAgendamentos = await AgendamentoModel.countDocuments({
         profissionalId: pro._id,
@@ -206,13 +209,15 @@ export async function runTrialRuleJob(now = new Date()): Promise<number> {
         createdAt: pro.createdAt,
         nomeFantasia: pro.nomeFantasia,
         totalAgendamentos,
+        precoCentavos: sysCfg.precoAssinaturaCentavos,
+        diasTrial: sysCfg.diasTrial,
         now
       });
 
       if (!action) continue;
 
-      if (action.shouldDowngradeToFree) {
-        pro.statusAssinatura = 'free';
+      if (action.shouldSuspendTrial) {
+        pro.statusAssinatura = 'suspenso';
         await pro.save();
       }
 

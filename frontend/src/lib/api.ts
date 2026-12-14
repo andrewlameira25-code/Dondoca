@@ -674,7 +674,7 @@ export interface PublicSystemConfig {
 }
 
 export const DEFAULT_PUBLIC_SYSTEM_CONFIG: PublicSystemConfig = {
-  precoAssinaturaCentavos: 1000,
+  precoAssinaturaCentavos: 1450,
   diasTrial: 14,
   suporteWhatsapp: '5591987642600'
 };

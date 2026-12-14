@@ -17,7 +17,7 @@ export interface ISystemConfig extends Document {
 const SystemConfigSchema = new Schema<ISystemConfig>(
   {
     chave: { type: String, required: true, unique: true, default: 'global' },
-    precoAssinaturaCentavos: { type: Number, default: 1000, min: 100 },
+    precoAssinaturaCentavos: { type: Number, default: 1450, min: 100 },
     diasTrial: { type: Number, default: 14, min: 1, max: 90 },
     indicacaoAtiva: { type: Boolean, default: true },
     diasBonusIndicacao: { type: Number, default: 30, min: 1, max: 180 },
@@ -45,7 +45,7 @@ export interface SystemConfigValues {
 
 export function getDefaultSystemConfig(): SystemConfigValues {
   return {
-    precoAssinaturaCentavos: env.ASSINATURA_PRECO_CENTAVOS || 1000,
+    precoAssinaturaCentavos: env.ASSINATURA_PRECO_CENTAVOS || 1450,
     diasTrial: 14,
     indicacaoAtiva: true,
     diasBonusIndicacao: 30,

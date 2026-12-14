@@ -22,7 +22,7 @@ const envSchema = z.object({
   VAPID_SUBJECT: z.string().optional().default('mailto:suporte@dondocca.com.br'),
   INFINITEPAY_HANDLE: z.string().optional().default(''),
   INFINITEPAY_API_KEY: z.string().optional().default(''),
-  ASSINATURA_PRECO_CENTAVOS: z.coerce.number().int().min(100).default(1000),
+  ASSINATURA_PRECO_CENTAVOS: z.coerce.number().int().min(100).default(1450),
   APP_PUBLIC_URL: z.string().default('https://dondocca.vercel.app'),
   API_PUBLIC_URL: z.string().default('https://dondoca.onrender.com')
 });

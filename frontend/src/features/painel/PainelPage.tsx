@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Ban,
+  Bell,
   CalendarDays,
   Check,
   Clock,
@@ -51,8 +52,6 @@ import {
 } from '../../lib/api';
 import { Profissional } from '../../types/profile';
 import { GuidedTour, TourStep } from '../../components/GuidedTour';
-import { NotificationPromptBanner } from '../../components/NotificationPromptBanner';
-import { PwaInstallBanner } from '../../components/PwaInstallBanner';
 import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { getSupportWhatsappUrl } from '../../lib/support';
 import '../landing/landing.css';
@@ -61,9 +60,12 @@ import { BloqueiosView } from './BloqueiosView';
 import { CaixaDoDiaCard } from './CaixaDoDiaCard';
 import { CardAvaliacaoStatusModal } from './CardAvaliacaoStatusModal';
 import { CarteiraClientesView } from './CarteiraClientesView';
+import {
+  CentralNotificacoesModal,
+  getPainelNotificationCount
+} from './CentralNotificacoesModal';
 import { DetalhesView } from './DetalhesView';
 import { EquipeManagerCard } from '../../components/EquipeManagerCard';
-import { MelhorarPaginaNudge } from '../../components/MelhorarPaginaNudge';
 import { IndiqueGanheCard } from './IndiqueGanheCard';
 import { ModalEncaixeManual } from './ModalEncaixeManual';
 
@@ -163,6 +165,7 @@ export function PainelPage() {
   const [pro, setPro] = useState<Profissional | null>(() => getCachedProProfile());
   const [loading, setLoading] = useState(() => !getCachedProProfile());
   const [tourOpen, setTourOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   const ontemYMD = useMemo(() => getBelemYMD(-1), []);
   const hojeYMD = useMemo(() => getBelemYMD(0), []);
@@ -374,6 +377,26 @@ export function PainelPage() {
             </nav>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {(() => {
+                const notifCount = getPainelNotificationCount(pro, sysMeta);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(true)}
+                    aria-label="Abrir notificações e avisos"
+                    title="Notificações e avisos"
+                    className="relative inline-flex items-center gap-1 rounded-lg border border-[#EAE2DA] bg-white p-1.5 text-xs font-semibold text-[#1F1918] hover:bg-[#FAF7F4] sm:px-2.5 sm:py-2"
+                  >
+                    <Bell className="h-4 w-4 text-[#B81D4E]" aria-hidden="true" />
+                    <span className="hidden md:inline">Avisos</span>
+                    {notifCount > 0 && (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#B81D4E] px-1 text-[10px] font-bold text-white shadow-sm">
+                        {notifCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
               <Link
                 to="/painel/whatsapp"
                 data-tour="painel-zap"
@@ -458,27 +481,36 @@ export function PainelPage() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-5 px-4 pt-5 sm:px-6">
-        {sysMeta?.avisoGlobalAtivo && sysMeta.avisoGlobalTexto && (
-          <div
-            role="status"
-            className="rounded-2xl border border-[#B81D4E]/30 bg-[#FDF1F5] px-4 py-3 text-xs font-semibold text-[#1F1918]"
-          >
-            📣 <span className="text-[#B81D4E]">Comunicado Dondocca:</span> {sysMeta.avisoGlobalTexto}
-          </div>
-        )}
-        <NotificationPromptBanner role="pro" />
-        <PwaInstallBanner audience="pro" />
-        <AssinaturaBanner
-          onStatusUpdated={() => {
-            fetchMyProfile()
-              .then(({ profissional }) => setPro(profissional))
-              .catch(() => undefined);
-          }}
-        />
+        {(() => {
+          const agora = Date.now();
+          const diasTrial = pro.trialTerminaEm
+            ? Math.max(0, Math.ceil((new Date(pro.trialTerminaEm).getTime() - agora) / 86400000))
+            : null;
+          const diasPro = pro.assinaturaValidaAte
+            ? Math.max(0, Math.ceil((new Date(pro.assinaturaValidaAte).getTime() - agora) / 86400000))
+            : null;
+          const returningFromCheckout =
+            typeof window !== 'undefined' && window.location.search.includes('pagamento=');
+          const isBillingUrgent =
+            returningFromCheckout ||
+            pro.statusAssinatura === 'suspenso' ||
+            (pro.statusAssinatura === 'trial' && diasTrial !== null && diasTrial <= 2) ||
+            ((pro.statusAssinatura === 'pro' || pro.statusAssinatura === 'pro_plus') &&
+              diasPro !== null &&
+              diasPro <= 2);
 
-        {aba === 'hoje' && (
-          <MelhorarPaginaNudge pro={pro} variant="strip" context="painel" dismissible />
-        )}
+          if (!isBillingUrgent) return null;
+
+          return (
+            <AssinaturaBanner
+              onStatusUpdated={() => {
+                fetchMyProfile()
+                  .then(({ profissional }) => setPro(profissional))
+                  .catch(() => undefined);
+              }}
+            />
+          );
+        })()}
 
         {/* Toast de feedback */}
         {toast && (
@@ -1047,6 +1079,20 @@ export function PainelPage() {
           />
         )}
       </main>
+
+      {/* Central de Notificações e Avisos (aberta pelo botão Sininho) */}
+      {notifOpen && (
+        <CentralNotificacoesModal
+          pro={pro}
+          sysMeta={sysMeta}
+          onClose={() => setNotifOpen(false)}
+          onStatusUpdated={() => {
+            fetchMyProfile()
+              .then(({ profissional }) => setPro(profissional))
+              .catch(() => undefined);
+          }}
+        />
+      )}
 
       {/* Modal de encaixe manual */}
       {showEncaixeModal && (

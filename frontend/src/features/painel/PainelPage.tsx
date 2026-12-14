@@ -63,6 +63,7 @@ import { CardAvaliacaoStatusModal } from './CardAvaliacaoStatusModal';
 import { CarteiraClientesView } from './CarteiraClientesView';
 import { DetalhesView } from './DetalhesView';
 import { EquipeManagerCard } from '../../components/EquipeManagerCard';
+import { MelhorarPaginaNudge } from '../../components/MelhorarPaginaNudge';
 import { IndiqueGanheCard } from './IndiqueGanheCard';
 import { ModalEncaixeManual } from './ModalEncaixeManual';
 
@@ -474,6 +475,10 @@ export function PainelPage() {
               .catch(() => undefined);
           }}
         />
+
+        {aba === 'hoje' && (
+          <MelhorarPaginaNudge pro={pro} variant="strip" context="painel" dismissible />
+        )}
 
         {/* Toast de feedback */}
         {toast && (

@@ -24,6 +24,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GuidedTour, TourStep } from '../components/GuidedTour';
+import { MelhorarPaginaNudge } from '../components/MelhorarPaginaNudge';
 import { ThemeToggleButton } from '../components/ThemeToggleButton';
 import {
   CATEGORIAS_CATALOGO,
@@ -1789,6 +1790,8 @@ export function OnboardingPage() {
                   <Share2 className="h-4 w-4" aria-hidden="true" /> WhatsApp
                 </a>
               </div>
+
+              <MelhorarPaginaNudge pro={pro} variant="card" context="onboarding" />
 
               <Link
                 to="/painel/pagina"

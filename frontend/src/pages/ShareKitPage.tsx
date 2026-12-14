@@ -2,6 +2,7 @@ import { ArrowLeft, Copy, Download, Printer, QrCode, Share2, Sparkles } from 'lu
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { MelhorarPaginaNudge } from '../components/MelhorarPaginaNudge';
 import { clearToken, fetchMyProfile, getToken } from '../lib/api';
 import { Profissional, TemaCor } from '../types/profile';
 
@@ -224,6 +225,10 @@ export function ShareKitPage() {
       </header>
 
       <main className="mx-auto max-w-md space-y-5 px-4 pt-5">
+        <div className="print:hidden">
+          <MelhorarPaginaNudge pro={pro} variant="strip" context="divulgar" />
+        </div>
+
         {/* Bloco 1: Placa QR Code para espelho/balcão (otimizada para print/PDF) */}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm print:border-2 print:border-slate-900 print:shadow-none">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 print:bg-transparent">

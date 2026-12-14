@@ -15,11 +15,13 @@ import {
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { MelhorarPaginaNudge } from '../../components/MelhorarPaginaNudge';
 import {
   ApiError,
   connectProWhatsapp,
   disconnectProWhatsapp,
   fetchProWhatsappStatus,
+  getCachedProProfile,
   getToken,
   ProWhatsappConnectResponse,
   ProWhatsappStatusResponse,
@@ -496,6 +498,13 @@ export function WhatsappConexaoPage() {
             </section>
           </>
         )}
+
+        {(() => {
+          const cachedPro = getCachedProProfile();
+          return cachedPro ? (
+            <MelhorarPaginaNudge pro={cachedPro} variant="strip" context="whatsapp" />
+          ) : null;
+        })()}
       </main>
     </div>
   );
